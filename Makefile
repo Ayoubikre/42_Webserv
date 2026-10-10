@@ -2,13 +2,13 @@ CC = c++
 
 CFLAGS = -Wall -Werror -Wextra -std=c++98
 
-SRC = main.cpp
+SRC = s.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
 HEAD = main.hpp
 
-NAME = ws
+NAME = sr
 
 all: $(NAME)
 
