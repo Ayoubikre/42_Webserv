@@ -1,12 +1,23 @@
 #include <iostream>
-#include <string>
+#include <vector>
+#include <map>
+#include <cstring>
+#include <cstdlib>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <sstream>
+#include <fstream>
 
-#define ft_log_(x) std::cout<< x
-#define ft_log(x) std::cout<< x <<std::endl
+#define PORT 8080
 
+#define ft_log_(x) std::cout << x
+#define ft_log(x) std::cout << x << std::endl
+#define ft_log_r(x) std::cerr << x << std::endl
 
-// 1. The complete struct (headers ignored for now)
-struct RequestInfo {
+struct HttpRequest {
     std::string method;         
     std::string uri;            
     std::string query_string;   
@@ -19,3 +30,17 @@ struct RequestInfo {
 
     int body_fd;                
 };
+
+struct Client {
+    int         fd;
+    std::string request_buffer;
+    std::string response_buffer; // Where your fully formatted HTTP response goes
+    HttpRequest parsed_req;      // The mocked Dev 2 data
+
+    std::string raw_body;   // Holds pure HTML/File data or CGI output
+    int         status_code;
+};
+
+
+int main();
+void ft_start_cgi(Client& client);

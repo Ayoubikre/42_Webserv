@@ -2,7 +2,7 @@ CC = c++
 
 CFLAGS = -Wall -Werror -Wextra -std=c++98
 
-SRC = s.cpp
+SRC = main.cpp s.cpp
 
 OBJ = $(SRC:.cpp=.o)
 

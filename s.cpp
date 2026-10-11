@@ -1,61 +1,32 @@
-#include <iostream>
-#include <vector>
-#include <cstring>
-#include <cstdlib>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <fcntl.h>
+#include "main.hpp"
 
-#define PORT 8080
-#define ft_log_(x) std::cout << x
-#define ft_log(x) std::cout << x << std::endl
-#define ft_log_r(x) std::cerr << x << std::endl
+void ft_start_cgi(Client& client) {
+    HttpRequest& req = client.parsed_req;
 
-
-int main()
-{
-    int s_fd=socket(AF_INET,SOCK_STREAM,0);
-    if(s_fd<0)
-    {
-        ft_log_r("socket creatin failed");
-        return -1;
+    // 1. THE CGI BRANCH
+    if (!req.cgi_executable.empty()) {
+        ft_log("Dev 3: Routing to CGI Execution...");
+        // TODO: pipe(), fork(), and execve() logic will go here
+        
+        client.raw_body = "<h1>CGI executed!</h1>";
+        client.status_code = 200;
     }
-
-    int opt=1;
-    if (setsockopt(s_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)
-    {
-        ft_log_r("setsockopt failed");
-        return -1;
+    // 2. THE STATIC FILE BRANCH
+    else {
+        ft_log("Dev 3: Routing to Static File...");
+        std::ifstream file(req.physical_path.c_str());
+        
+        if (file) {
+            std::stringstream buffer;
+            buffer << file.rdbuf();
+            
+            client.raw_body = buffer.str();
+            client.status_code = 200;
+            ft_log("Dev 3: Success - Loaded " << req.physical_path);
+        } else {
+            client.raw_body = "<h1>404 Not Found</h1>";
+            client.status_code = 404;
+            ft_log("Dev 3: Error - Missing " << req.physical_path);
+        }
     }
-
-    fcntl(s_fd, F_SETFL, O_NONBLOCK, FD_CLOEXEC);
-
-
-    struct sockaddr_in server_addr;
-    std::memset(&server_addr, 0, sizeof(server_addr));
-
-    server_addr.sin_family = AF_INET;
-    server_addr.sin_addr.s_addr = INADDR_ANY;
-    server_addr.sin_port = htons(PORT);
-
-    if (bind(s_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0) {
-        ft_log_r("bind failed");
-        return 1;
-    }
-    
-    listen(s_fd, 10);
-
-    std::vector<struct pollfd> fds;
-    struct pollfd pfd;
-    pfd.fd = s_fd;
-    pfd.events = POLLIN; // Monitor for incoming data/connections
-    fds.push_back(pfd);
-
-    std::cout << "Listening on http://localhost:" << PORT << "...\n";
-    while(1);
 }
-
-
-
