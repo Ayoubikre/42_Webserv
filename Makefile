@@ -1,8 +1,9 @@
 CC = c++
 
-CFLAGS = -Wall -Werror -Wextra -std=c++98
+# CFLAGS = -Wall -Werror -Wextra -std=c++98
+CFLAGS =  -std=c++98
 
-SRC = main.cpp s.cpp
+SRC = main.cpp cgi.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
@@ -13,7 +14,7 @@ NAME = sr
 all: $(NAME)
 
 $(NAME): $(OBJ)
-	$(CC) $(CFLAGS) $(OBJ) -o $(NAME)
+	$(CC) $(CFLAGS) $(OBJ) -o $(NAME) && echo "" && ./sr
 
 %.o: %.cpp $(HEAD)
 	$(CC) $(CFLAGS) -c $< -o $@

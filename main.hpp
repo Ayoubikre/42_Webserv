@@ -10,8 +10,14 @@
 #include <fcntl.h>
 #include <sstream>
 #include <fstream>
+#include <cerrno>
+#include <cctype>
+#include <cstdio>
 
 #define PORT 8080
+#define BACKLOG 10
+#define READ_BUFFER_SIZE 4096
+#define MAX_REQUEST_SIZE (25 * 1024 * 1024)
 
 #define ft_log_(x) std::cout << x
 #define ft_log(x) std::cout << x << std::endl
@@ -43,4 +49,5 @@ struct Client {
 
 
 int main();
-void ft_start_cgi(Client& client);
+static void ft_set_error(Client& client, int status);
+void ft_handle_resource(Client& client);
