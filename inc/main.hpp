@@ -13,6 +13,7 @@
 #include <cerrno>
 #include <cctype>
 #include <cstdio>
+#include "./http/config.hpp"
 
 #define PORT 8080
 #define BACKLOG 10
@@ -48,6 +49,7 @@ struct Client {
 };
 
 
-int main();
-static void ft_set_error(Client& client, int status);
-void ft_handle_resource(Client& client);
+int main(int ac, char **av);
+int ft_core(Config&  config);
+void ft_set_error(Client& client, int status);
+void ft_handle_resource(Client& client,Config&  config);

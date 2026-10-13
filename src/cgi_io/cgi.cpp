@@ -1,12 +1,63 @@
-#include "main.hpp"
+#include "../../inc/main.hpp"
 
+// int ft_handle_get(Client& client)
+// {
 
+//     return 0;
+// }
 
-void ft_handle_resource(Client& client)
+// int ft_handle_post(Client& client)
+// {
+
+//     return 0;
+// }
+
+// int ft_handle_delet(Client& client)
+// {
+
+//     return 0;
+// }
+
+void ft_handle_resource(Client& client,Config&  config)
 {
-
-
+    // if(client.parsed_req.method=="GET")
+    // {
+    //     ft_handle_get(client);
+    //     return;
+    // }
+    // else if(client.parsed_req.method=="POST")
+    // {
+    //     ft_handle_post(client);
+    //     return;
+    // }
+    // else if(client.parsed_req.method=="DELET")
+    // {
+    //     ft_handle_delet(client);
+    //     return;
+    // }
+    
+    (void)client;
+    (void)config;
+    
+    ft_log("Error 1: method");
+    return;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
