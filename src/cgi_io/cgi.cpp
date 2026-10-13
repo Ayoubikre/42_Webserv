@@ -36,10 +36,8 @@ void ft_handle_resource(Client& client,Config&  config)
     //     return;
     // }
     
-    (void)client;
-    (void)config;
     
-    ft_log("Error 1: method");
+    ft_set_error(client, 400);
     return;
 }
 

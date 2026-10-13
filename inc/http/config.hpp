@@ -39,7 +39,7 @@ class LocationConfig
 		bool										getAutoindex() const;
 		bool										getUploadEnable() const;
 		const std::string&							getUploadStore() const;
-		int										getReturnCode() const;
+		int											getReturnCode() const;
 		const std::string&							getReturnTarget() const;
 		const std::map<std::string, std::string>&	getCGI() const;
 	
