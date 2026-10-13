@@ -15,6 +15,7 @@
 #include <cstdio>
 #include "./http/config.hpp"
 
+
 #define PORT 8080
 #define BACKLOG 10
 #define READ_BUFFER_SIZE 4096
@@ -25,15 +26,18 @@
 #define ft_log_r(x) std::cerr << x << std::endl
 
 struct HttpRequest {
-    std::string method;         
-    std::string uri;            
+    std::string method;
+
+    std::string location;            
+    std::string url;            
+    std::string physical_path;  
+
+    std::string cgi_executable;  
     std::string query_string;   
 
-    std::string physical_path;  
+    std::string upload_store;    
     bool is_directory;          
     bool autoindex;             
-    std::string cgi_executable;  
-    std::string upload_store;    
 
     int body_fd;                
 };

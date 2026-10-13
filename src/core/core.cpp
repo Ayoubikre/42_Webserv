@@ -12,13 +12,18 @@ static HttpRequest ft_make_fake_request()
 
     // TEST 1: STATIC HTML
     req.method = "GET";
-    req.uri = "/index.html";
-    req.query_string = "";
+
+    req.location = "/";
+    req.url = "/index.html";
     req.physical_path = "www/index.html";
+
+    req.cgi_executable = "";
+    req.query_string = "";
+
     req.is_directory = false;
     req.autoindex = false;
-    req.cgi_executable = "";
     req.upload_store = "";
+    
     req.body_fd = -1;
 
     // TEST 2: PYTHON CGI
