@@ -1,34 +1,60 @@
 #include "../../inc/main.hpp"
 
-
-int ft_handle_post(Client& client)
+void ft_print2(HttpRequest& req,ServerConfig&  config)
 {
+    ft_log("--------- req ----------");
 
-    return 0;
+    ft_log("port : " << req.port );
+    ft_log("method : " << req.method);
+    ft_log("url : " << req.url);
+    ft_log("query_string : " << req.query_string );
+
+    ft_log("--------- config ----------");
+
+    ft_log(config.getServerName());
+
+
+
 }
 
-int ft_handle_delet(Client& client)
-{
+// int ft_handle_post(Client& client)
+// {
 
-    return 0;
-}
+//     return 0;
+// }
 
-int ft_handle_get(Client& client,Config&  config)
+// int ft_handle_delet(Client& client)
+// {
+
+//     return 0;
+// }
+
+int ft_handle_get(Client& client,HttpRequest& req , ServerConfig&  config)
 {
-    HttpRequest req = client.parsed_req;
+    std::string location;
     
 
+
     
 
 
     return 0;
 }
+
 
 void ft_handle_resource(Client& client,Config&  config)
 {
+    std::vector<ServerConfig> conf = config.getServers();
+    HttpRequest req = client.parsed_req;
+
+    int i=0;
+    while(i< conf.size() && conf[i].getPort()!=req.port)
+        i++;
+
+
     if(client.parsed_req.method=="GET")
     {
-        ft_handle_get(client,config);
+        ft_handle_get(client,req,conf[i]);
         return;
     }
     // else if(client.parsed_req.method=="POST")

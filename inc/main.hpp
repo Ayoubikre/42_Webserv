@@ -26,30 +26,31 @@
 #define ft_log_r(x) std::cerr << x << std::endl
 
 struct HttpRequest {
+
+    int port;
+    std::string host;
+    
     std::string method;
-
-    std::string location;            
     std::string url;            
-    std::string physical_path;  
-
-    std::string cgi_executable;  
     std::string query_string;   
-
-    std::string upload_store;    
-    bool is_directory;          
-    bool autoindex;             
+    
+    std::string content_type;  
+    std::string content_length;    
 
     int body_fd;                
 };
 
 struct Client {
+
     int         fd;
     std::string request_buffer;
-    std::string response_buffer; // Where your fully formatted HTTP response goes
-    HttpRequest parsed_req;      // The mocked Dev 2 data
-
-    std::string raw_body;   // Holds pure HTML/File data or CGI output
+    
+    HttpRequest parsed_req;
+    std::string raw_body;
+    
+    std::string response_buffer;
     int         status_code;
+    
 };
 
 

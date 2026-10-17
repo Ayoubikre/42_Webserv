@@ -11,19 +11,15 @@ static HttpRequest ft_make_fake_request()
     HttpRequest req;
 
     // TEST 1: STATIC HTML
+    req.port=8080;
+
     req.method = "GET";
-
-    req.location = "/";
     req.url = "/index.html";
-    req.physical_path = "www/index.html";
+    req.query_string = "user=ayoub&age=24";
 
-    req.cgi_executable = "";
-    req.query_string = "";
+    req.content_type = "";
+    req.content_length = "";
 
-    req.is_directory = false;
-    req.autoindex = false;
-    req.upload_store = "";
-    
     req.body_fd = -1;
 
     // TEST 2: PYTHON CGI
@@ -488,9 +484,9 @@ int ft_core(Config&  config)
 
                 if (ft_request_complete(client.request_buffer))
                 {
-                    ft_log("\n---- Received request ----");
-                    ft_log_(client.request_buffer);
-                    ft_log("----- End request -----\n");
+                    // ft_log("\n---- Received request ----");
+                    // ft_log_(client.request_buffer);
+                    // ft_log("----- End request -----\n");
 
                     // Fake Dev 2 parsed-request handoff.
                     client.parsed_req = ft_make_fake_request();
