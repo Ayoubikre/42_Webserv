@@ -10,65 +10,80 @@ static HttpRequest ft_make_fake_request()
 {
     HttpRequest req;
 
-    // TEST 1: STATIC HTML
-    req.port=8080;
+    //get 
+    req.localHost = "0.0.0.0";
+    req.localPort = 8080;
 
     req.method = "GET";
-    req.url = "/index.html";
-    req.query_string = "user=ayoub&age=24";
+    req.target = "/";
+    req.path = "/";
+    req.queryString = "";
+    req.version = "HTTP/1.1";
 
-    req.content_type = "";
-    req.content_length = "";
+    req.headers["host"] = "localhost:8080";
+    req.headers["accept"] = "text/html";
+    req.headers["connection"] = "keep-alive";
 
-    req.body_fd = -1;
+    req.contentLength = 0;
+    req.bodyFd = -1;
 
-    // TEST 2: PYTHON CGI
 
-    // req.method = "GET";
-    // req.uri = "/cgi-bin/test.py";
-    // req.query_string = "user=ayoub&action=test";
-    // req.physical_path = "www/cgi-bin/test.py";
-    // req.is_directory = false;
-    // req.autoindex = false;
-    // req.cgi_executable = "/usr/bin/python3";
-    // req.upload_store = "";
-    // req.body_fd = -1;
+                // get cgi :
 
-    // TEST 3: SHELL CGI
+    // req.localHost = "0.0.0.0";
+    // req.localPort = 8080;
 
     // req.method = "GET";
-    // req.uri = "/cgi-bin/test.sh";
-    // req.query_string = "user=ayoub&action=test";
-    // req.physical_path = "www/cgi-bin/test.sh";
-    // req.is_directory = false;
-    // req.autoindex = false;
-    // req.cgi_executable = "/bin/bash";
-    // req.upload_store = "";
-    // req.body_fd = -1;
+    // req.target = "/cgi/test.py?name=noctis&age=22";
+    // req.path = "/cgi/test.py";
+    // req.queryString = "name=noctis&age=22";
+    // req.version = "HTTP/1.1";
 
-    // TEST 4: DIRECTORY
+    // req.headers["host"] = "localhost:8080";
+    // req.headers["accept"] = "text/html";
+    // req.headers["user-agent"] = "Manual-Test-Client";
 
-    // req.method = "GET";
-    // req.uri = "/directory/";
-    // req.query_string = "";
-    // req.physical_path = "www/directory";
-    // req.is_directory = true;
-    // req.autoindex = true;
-    // req.cgi_executable = "";
-    // req.upload_store = "";
-    // req.body_fd = -1;
+    // req.contentLength = 0;
+    // req.bodyFd = -1;
 
-    // TEST 5: UPLOAD
+
+                //post :
+
+    // req.localHost = "0.0.0.0";
+    // req.localPort = 8080;
 
     // req.method = "POST";
-    // req.uri = "/upload/test.txt";
-    // req.query_string = "";
-    // req.physical_path = "www/uploads/test.txt";
-    // req.is_directory = false;
-    // req.autoindex = false;
-    // req.cgi_executable = "";
-    // req.upload_store = "www/uploads";
-    // req.body_fd = -1;
+    // req.target = "/upload";
+    // req.path = "/upload";
+    // req.queryString = "";
+    // req.version = "HTTP/1.1";
+
+    // req.headers["host"] = "localhost:8080";
+    // req.headers["content-type"] = "text/plain";
+    // req.headers["content-length"] = "28";
+
+    // req.contentLength = body.size();
+    // req.bodyFd = fd;
+
+
+
+                //delet :
+
+    // req.localHost = "0.0.0.0";
+    // req.localPort = 8080;
+
+    // req.method = "DELETE";
+    // req.target = "/uploads/test.txt";
+    // req.path = "/uploads/test.txt";
+    // req.queryString = "";
+    // req.version = "HTTP/1.1";
+
+    // req.headers["host"] = "localhost:8080";
+    // req.headers["connection"] = "close";
+
+    // req.contentLength = 0;
+    // req.bodyFd = -1;
+
 
     return req;
 }
@@ -492,7 +507,7 @@ int ft_core(Config&  config)
                     client.parsed_req = ft_make_fake_request();
 
                     // Dev 3 resource execution starts here.
-                    ft_handle_resource(client, config);
+                    ft_handle_resource(client.parsed_req , config);
 
                     // Fake Dev 2 response generation.
                     ft_build_response(client);

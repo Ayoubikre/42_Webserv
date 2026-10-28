@@ -13,8 +13,8 @@
 #include <cerrno>
 #include <cctype>
 #include <cstdio>
-#include "./http/config.hpp"
 
+#include "./http/config.hpp"
 
 #define PORT 8080
 #define BACKLOG 10
@@ -25,19 +25,21 @@
 #define ft_log(x) std::cout << x << std::endl
 #define ft_log_r(x) std::cerr << x << std::endl
 
-struct HttpRequest {
+struct HttpRequest
+{
+    std::string localHost;
+    int         localPort;
 
-    int port;
-    std::string host;
-    
     std::string method;
-    std::string url;            
-    std::string query_string;   
-    
-    std::string content_type;  
-    std::string content_length;    
+    std::string target;
+    std::string path;
+    std::string queryString;
+    std::string version;
 
-    int body_fd;                
+    std::map<std::string, std::string> headers;
+
+    size_t contentLength;
+    int    bodyFd;
 };
 
 struct Client {

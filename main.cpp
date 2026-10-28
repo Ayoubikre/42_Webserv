@@ -126,8 +126,6 @@ int main(int ac, char **av)
 
 	try{
         Config  config(av[1]);
-		// printConfig(config);
-
 		ft_core(config);
 		
 	}
