@@ -1,0 +1,46 @@
+#pragma once
+
+
+#include <sys/stat.h>
+#include <iostream>
+#include <vector>
+#include <map>
+#include <cstring>
+#include <cstdlib>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <sstream>
+#include <fstream>
+#include <cerrno>
+#include <cctype>
+#include <cstdio>
+
+#include "../http/HttpRequest.hpp"
+#include "../http/config.hpp"
+
+#define ft_log_(x) std::cout << x
+#define ft_log(x) std::cout << x << std::endl
+#define ft_log_r(x) std::cerr << x << std::endl
+
+
+class Execution
+{
+    private:
+        HttpRequest req;
+
+        ServerConfig s_conf;
+        LocationConfig s_info;
+
+        std::string full_path;
+        bool cgi_exc;
+        std::string cgi_intr;
+
+        int status;
+
+    public:
+        Execution(HttpRequest parsed_req, Config& conf);
+
+};

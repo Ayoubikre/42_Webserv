@@ -15,6 +15,7 @@
 #include <cstdio>
 
 #include "./http/config.hpp"
+#include "./http/HttpRequest.hpp"
 
 #define PORT 8080
 #define BACKLOG 10
@@ -24,23 +25,6 @@
 #define ft_log_(x) std::cout << x
 #define ft_log(x) std::cout << x << std::endl
 #define ft_log_r(x) std::cerr << x << std::endl
-
-struct HttpRequest
-{
-    std::string localHost;
-    int         localPort;
-
-    std::string method;
-    std::string target;
-    std::string path;
-    std::string queryString;
-    std::string version;
-
-    std::map<std::string, std::string> headers;
-
-    size_t contentLength;
-    int    bodyFd;
-};
 
 struct Client {
 
@@ -59,4 +43,3 @@ struct Client {
 int main(int ac, char **av);
 int ft_core(Config&  config);
 void ft_set_error(Client& client, int status);
-void ft_handle_resource(Client& client,Config&  config);
