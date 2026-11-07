@@ -118,88 +118,88 @@ void	printConfig(const Config& config)
 	}
 }
 
-static HttpRequest ft_make_fake_request()
-{
-    HttpRequest req;
+// static HttpRequest ft_make_fake_request()
+// {
+//     HttpRequest req;
 
-                //get :
+//                 //get :
 
-    req.localHost = "0.0.0.0";
-    req.localPort = 8080;
+//     req.localHost = "0.0.0.0";
+//     req.localPort = 8080;
 
-    req.method = "GET";
-    req.target = "/";
-    req.path = "/up";
-    req.queryString = "";
-    req.version = "HTTP/1.1";
+//     req.method = "GET";
+//     req.target = "/";
+//     req.path = "/up";
+//     req.queryString = "";
+//     req.version = "HTTP/1.1";
 
-    req.headers["host"] = "localhost:8080";
-    req.headers["accept"] = "text/html";
-    req.headers["connection"] = "keep-alive";
+//     req.headers["host"] = "localhost:8080";
+//     req.headers["accept"] = "text/html";
+//     req.headers["connection"] = "keep-alive";
 
-    req.contentLength = 0;
-    req.bodyFd = -1;
-
-
-                // get cgi :
-
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
-
-    // req.method = "GET";
-    // req.target = "/cgi/test.py?name=noctis&age=22";
-    // req.path = "/cgi/test.py";
-    // req.queryString = "name=noctis&age=22";
-    // req.version = "HTTP/1.1";
-
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["accept"] = "text/html";
-    // req.headers["user-agent"] = "Manual-Test-Client";
-
-    // req.contentLength = 0;
-    // req.bodyFd = -1;
+//     req.contentLength = 0;
+//     req.bodyFd = -1;
 
 
-                //post :
+//                 // get cgi :
 
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
+//     // req.localHost = "0.0.0.0";
+//     // req.localPort = 8080;
 
-    // req.method = "POST";
-    // req.target = "/upload";
-    // req.path = "/upload";
-    // req.queryString = "";
-    // req.version = "HTTP/1.1";
+//     // req.method = "GET";
+//     // req.target = "/cgi/test.py?name=noctis&age=22";
+//     // req.path = "/cgi/test.py";
+//     // req.queryString = "name=noctis&age=22";
+//     // req.version = "HTTP/1.1";
 
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["content-type"] = "text/plain";
-    // req.headers["content-length"] = "28";
+//     // req.headers["host"] = "localhost:8080";
+//     // req.headers["accept"] = "text/html";
+//     // req.headers["user-agent"] = "Manual-Test-Client";
 
-    // req.contentLength = body.size();
-    // req.bodyFd = fd;
-
-
-
-                //delet :
-
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
-
-    // req.method = "DELETE";
-    // req.target = "/uploads/test.txt";
-    // req.path = "/uploads/test.txt";
-    // req.queryString = "";
-    // req.version = "HTTP/1.1";
-
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["connection"] = "close";
-
-    // req.contentLength = 0;
-    // req.bodyFd = -1;
+//     // req.contentLength = 0;
+//     // req.bodyFd = -1;
 
 
-    return req;
-}
+//                 //post :
+
+//     // req.localHost = "0.0.0.0";
+//     // req.localPort = 8080;
+
+//     // req.method = "POST";
+//     // req.target = "/upload";
+//     // req.path = "/upload";
+//     // req.queryString = "";
+//     // req.version = "HTTP/1.1";
+
+//     // req.headers["host"] = "localhost:8080";
+//     // req.headers["content-type"] = "text/plain";
+//     // req.headers["content-length"] = "28";
+
+//     // req.contentLength = body.size();
+//     // req.bodyFd = fd;
+
+
+
+//                 //delet :
+
+//     // req.localHost = "0.0.0.0";
+//     // req.localPort = 8080;
+
+//     // req.method = "DELETE";
+//     // req.target = "/uploads/test.txt";
+//     // req.path = "/uploads/test.txt";
+//     // req.queryString = "";
+//     // req.version = "HTTP/1.1";
+
+//     // req.headers["host"] = "localhost:8080";
+//     // req.headers["connection"] = "close";
+
+//     // req.contentLength = 0;
+//     // req.bodyFd = -1;
+
+
+//     return req;
+// }
 
 
 int main(int ac, char **av)
@@ -211,8 +211,8 @@ int main(int ac, char **av)
 
 	try{
         Config  config(av[1]);
-		// ft_core(config);
-		Execution cgi(ft_make_fake_request(),config);
+		ft_core(config);
+		// Execution cgi(ft_make_fake_request(),config);
 	}
 	catch (const std::exception& e)
 	{

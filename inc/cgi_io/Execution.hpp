@@ -17,6 +17,7 @@
 #include <cerrno>
 #include <cctype>
 #include <cstdio>
+#include <stdexcept>
 
 #include "../http/HttpRequest.hpp"
 #include "../http/config.hpp"
@@ -43,5 +44,9 @@ class Execution
 
     public:
         Execution(HttpRequest parsed_req, Config& conf);
-
+        void ft_handle_resource(Client& client);
+        
+        void ft_handle_Get();
+        void ft_handle_Post();
+        void ft_handle_Delete();
 };

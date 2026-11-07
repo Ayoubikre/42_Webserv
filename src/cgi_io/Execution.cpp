@@ -1,20 +1,8 @@
 #include "../../inc/cgi_io/Execution.hpp"
-#include <stdexcept>
 
-Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed_req)
+Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed_req),cgi_exc(false),cgi_intr("")
 {
-    // Execution constructor
-    // |
-    // ├── Select server
-    // ├── Validate req.path
-    // ├── Match longest location
-    // ├── Build full_path
-    // ├── Detect CGI
-    // └── Save error status if needed
-    //           |
-    //           v
-    //    ft_handle_resource()
-
+        // selecting the server :
     int f=0;
     for(size_t i=0; i<conf._servers.size();i++)
     { 
@@ -29,10 +17,38 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
     if(f==0) //default or an error, that for later dx 
         s_conf=conf._servers[0];
     // if(f==0)
-    //     throw std::runtime_error("error 1");
+    // {
+    //     status=400;
+    //     return;
+    // }
+
+
+            // validation of the req path :
+
+    if(req.path.empty() || req.path[0]!='/')
+    {
+        status=400;
+        return;
+    }
+    for(size_t i=0; i<req.path.size() ; i++)
+    {
+        if(req.path[i]=='\0')
+        {
+            status=400;
+            return;
+        }
+    }
 
 
 
+            //handle later , req path :
+
+// No unsafe .. traversal	/../../etc/passwd	403
+// Valid percent encoding, if not already checked by Dev 2	/test%ZZ	400
+
+
+
+            // selecting the match location :
     std::string tmp;
     std::string tmp_path;
 
@@ -88,8 +104,9 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
     if(s_conf._locations.empty() || tmp=="")
     {
         status=404;
-        throw std::runtime_error("error 2"); //remove later
+        return ;
     }
+
 
         // ft_log("\n-------------------------------");
         // ft_log("Finale ");
@@ -106,14 +123,15 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
     // ft_log(">> "<<s_info._path);
     // ft_log(">> "<<s_info._root);
 
+
+            //creat the full path :
     if(!s_info._root.empty())
     {
         full_path=s_info._root + req.path;
     }
 
-    cgi_exc =false;
-    cgi_intr = "";
 
+            // init the cgi variable :
     if(!s_info._cgi.empty())
     {
         size_t pos = full_path.find_last_of('.');
@@ -135,5 +153,78 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
             }
         }
     }
-    ft_log("work , s = " << status);
+
 }
+
+
+void Execution::ft_handle_Get()
+{
+
+}
+
+void Execution::ft_handle_Post()
+{
+
+}
+
+void Execution::ft_handle_Delete()
+{
+
+}
+
+void Execution::ft_handle_resource(Client& client)
+{
+    ft_log("status = " << status);
+
+    if(status!=0)
+    {
+        ft_log("failed , status = " << status);
+        ft_set_error(client , status);
+    }
+
+
+    if(req.method!="GET" && req.method!="POST" && req.method!="DELETE")
+    { //methode not allowd at all
+        status = 501;
+        ft_log("failed , status = " << status);
+    }
+
+
+    int f=-1; //methode not allowed in a location
+    for(size_t i = 0 ; i<s_info._methods.size();i++)
+    {
+        if(req.method==s_info._methods[i])
+        {
+            f=i;
+            break;
+        }
+    }
+    if(f==-1)
+    {
+        status = 405;
+        ft_log("failed , status = " << status);
+    }
+
+
+    if(s_info._returnCode==301)
+    {
+        status=s_info._returnCode;
+        ft_log("redirct , status = " << status);
+        // handle the old_page response
+    }
+
+    if(s_info._methods[f]=="GET")
+    {
+        ft_handle_Get();
+    }
+    else if(s_info._methods[f]=="POST")
+    {
+        ft_handle_Post();
+    }
+    else
+    {
+        ft_handle_Delete();
+    }
+
+}
+

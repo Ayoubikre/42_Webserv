@@ -6,8 +6,8 @@ CFLAGS =  -std=c++98
 SRC = main.cpp\
 		src/http/config.cpp\
 		src/http/configParser.cpp\
+		src/core/core.cpp\
 		src/cgi_io/Execution.cpp
-# 		src/core/core.cpp\
 
 OBJ = $(SRC:.cpp=.o)
 
