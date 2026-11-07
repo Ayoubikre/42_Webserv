@@ -1,13 +1,21 @@
 #include "../../inc/cgi_io/Execution.hpp"
 #include <stdexcept>
 
-Execution::Execution(HttpRequest parsed_req, Config& conf):req(parsed_req)
+Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed_req)
 {
-    status=200;
+    // Execution constructor
+    // |
+    // ├── Select server
+    // ├── Validate req.path
+    // ├── Match longest location
+    // ├── Build full_path
+    // ├── Detect CGI
+    // └── Save error status if needed
+    //           |
+    //           v
+    //    ft_handle_resource()
 
-    int f;
-
-    f=0;
+    int f=0;
     for(size_t i=0; i<conf._servers.size();i++)
     { 
         // check host name later too, not jsut ports
@@ -127,5 +135,5 @@ Execution::Execution(HttpRequest parsed_req, Config& conf):req(parsed_req)
             }
         }
     }
-        
+    ft_log("work , s = " << status);
 }

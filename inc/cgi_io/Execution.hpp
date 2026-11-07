@@ -29,6 +29,8 @@
 class Execution
 {
     private:
+        int status;
+        
         HttpRequest req;
 
         ServerConfig s_conf;
@@ -38,7 +40,6 @@ class Execution
         bool cgi_exc;
         std::string cgi_intr;
 
-        int status;
 
     public:
         Execution(HttpRequest parsed_req, Config& conf);
