@@ -19,8 +19,12 @@
 #include <cstdio>
 #include <stdexcept>
 
+
 #include "../http/HttpRequest.hpp"
 #include "../http/config.hpp"
+#include "../http/client.hpp"
+#include "../http/HttpResponse.hpp"
+
 
 #define ft_log_(x) std::cout << x
 #define ft_log(x) std::cout << x << std::endl
@@ -33,6 +37,7 @@ class Execution
         int status;
         
         HttpRequest req;
+        HttpResponse rsp;
 
         ServerConfig s_conf;
         LocationConfig s_info;
@@ -41,12 +46,29 @@ class Execution
         bool cgi_exc;
         std::string cgi_intr;
 
+        void ft_handle_Get();
+        void ft_handle_G_files(struct stat& info);
+        void ft_handle_G_dir(struct stat& info);
+        void ft_handle_G_autoindex(struct stat& info);
+
+        void ft_handle_Post();
+
+
+        void ft_handle_Delete();
+
+
+        void ft_handle_Redirect();
+
+        bool ft_is_cgi();
+        void ft_handle_cgi();
+
+
+        void ft_set_rsp_err(Client& client);
 
     public:
-        Execution(HttpRequest parsed_req, Config& conf);
+        Execution(Client& client, Config& conf);
         void ft_handle_resource(Client& client);
         
-        void ft_handle_Get();
-        void ft_handle_Post();
-        void ft_handle_Delete();
 };
+
+void ft_set_error(Client& client, int status);

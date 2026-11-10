@@ -1,6 +1,16 @@
-#include "../../inc/cgi_io/Execution.hpp"
+#include "../../inc/main.hpp"
 
-Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed_req),cgi_exc(false),cgi_intr("")
+
+
+/* **********************************************/
+/*                                              */
+/*               Constructor :                  */
+/*                                              */
+/* **********************************************/
+
+
+
+Execution::Execution(Client& client, Config& conf): status(0),req(client.parsed_req),cgi_exc(false),cgi_intr("")
 {
         // selecting the server :
     int f=0;
@@ -24,8 +34,7 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
 
 
             // validation of the req path :
-
-    if(req.path.empty() || req.path[0]!='/')
+    if(req.path.empty()||req.path[0]!='/')
     {
         status=400;
         return;
@@ -154,77 +163,262 @@ Execution::Execution(HttpRequest parsed_req, Config& conf): status(0),req(parsed
         }
     }
 
+    //do the req cons:
+    
+    rsp.status_code=status;
+    rsp.body="";
+    rsp.body_fd=-1;
+    rsp.body_size=0;
 }
 
 
-void Execution::ft_handle_Get()
-{
-
-}
+/* **********************************************/
+/*                                              */
+/*           ft_handle_Post  :                  */
+/*                                              */
+/* **********************************************/
 
 void Execution::ft_handle_Post()
 {
 
 }
 
+
+/* **********************************************/
+/*                                              */
+/*             ft_handle_Get :                  */
+/*                                              */
+/* **********************************************/
+
+void Execution::ft_handle_G_autoindex(struct stat& info)
+{
+
+}
+
+
+
+void Execution::ft_handle_G_files(struct stat& info)
+{
+    int fd=open(full_path.c_str(), 'r');
+    
+    if(fd==-1)
+    {
+        if(errno==ENOENT || errno==ENOTDIR)
+            status = 404;
+        else if (errno == EACCES || errno == EPERM)
+            status = 403;
+        else
+            status = 500;
+        return ;
+    }
+
+    //build rsp:
+
+    rsp.status_code=200;
+    rsp.body_fd=fd;
+    rsp.body_size=info.st_size;
+
+}
+
+void Execution::ft_handle_G_dir(struct stat& info)
+{
+    if(!s_info._index.empty())
+    {
+        if(ft_is_cgi()) // send s_info._index , mayby
+            ft_handle_cgi();
+        else{
+            full_path=full_path+s_info._index;
+            ft_handle_G_files(info); 
+        }
+        return;
+    }
+
+    if(s_info._autoindex)
+    {
+        ft_handle_G_autoindex(info);
+    }
+    else
+    {
+        status=403;
+        return;
+    }
+}
+
+
+void Execution::ft_handle_Get()
+{
+    // ft_validate_pathe2(); //valisdt safty of path  of root.
+
+    if(cgi_exc)
+    {
+        // ft_handle_cgi();
+        return ;
+    }
+    
+    struct stat info;
+
+    if(stat(full_path.c_str(), &info)==-1)
+    {
+        if(errno==ENOENT || errno==ENOTDIR)
+            status = 404;
+        else if (errno == EACCES || errno == EPERM)
+            status = 403;
+        else
+            status = 500;
+    }
+    else
+    {
+        if(S_ISREG(info.st_mode))
+        {
+            ft_handle_G_files(info);
+        }
+        else if(S_ISDIR(info.st_mode))
+        {
+            ft_handle_G_dir(info);
+        }
+        else
+            status = 403;
+    }
+
+    return ;
+}
+
+
+
+/* **********************************************/
+/*                                              */
+/*                  Response :                  */
+/*                                              */
+/* **********************************************/
+
+void Execution::ft_set_rsp_err(Client& client)
+{
+    // set map content later;
+
+    // std::map<std::string, std::string>::iterator itr= s_conf._errorPages.find(400);
+    // if(itr!=s_conf._errorPages.end())
+    // {
+    //     ft_handle_files(itr->second);
+    // }
+    // else
+    // {
+    //     ft_handle_files(s_conf._errorPages[default]);
+    // }
+
+}
+
+
+
+/* **********************************************/
+/*                                              */
+/*                  Resource :                  */
+/*                                              */
+/* **********************************************/
+
+void Execution::ft_handle_resource(Client& client)
+{
+
+    if(status!=0)
+    {   
+        client.rsp.status_code=status;
+        ft_set_rsp_err(client);
+        return;
+    }
+
+
+    // if(req.method!="GET" && req.method!="POST" && req.method!="DELETE")
+    // { //methode not allowd at all
+    //     status = 501;
+    //     ft_log("failed2 , status = " << status);
+    //     return ;
+    // }
+
+
+    // int f=0; //methode not allowed in a location
+    // for(size_t i = 0 ; i<s_info._methods.size();i++)
+    // {
+    //     if(req.method==s_info._methods[i])
+    //         f=1; break;
+    // }
+    // if(!f)
+    // {
+    //     status = 405;
+    //     ft_log("failed3 , status = " << status);
+    //     return;
+    // }
+
+    // if(s_info._returnCode==301)
+    // {
+    //     status=s_info._returnCode;
+    //     ft_log("redirct , status = " << status);
+    //     ft_handle_Redirect();
+    //     return;
+    //     // handle the old_page response
+    // }
+
+    // if(req.method=="GET")
+    // {
+    //     ft_handle_Get();
+    // }
+    // else if(req.method=="POST")
+    // {
+    //     ft_handle_Post();
+    // }
+    // else
+    // {
+    //     ft_handle_Delete();
+    // }
+
+    // if(status!=200)
+    // {
+    //     ft_log("failed4 , status = " << status);
+    //     return ;
+    // }
+    // else
+    // {
+    //     ft_log("success , status = " << status);
+    //     return ;
+    // }
+
+}
+
+
+
+
+/* **********************************************/
+/*                                              */
+/*                  Cgi part :                  */
+/*                                              */
+/* **********************************************/
+
+
+
+bool Execution::ft_is_cgi()
+{
+
+    return false;
+}
+
+void Execution::ft_handle_cgi()
+{
+
+}
+
+
+/* **********************************************/
+/*                                              */
+/*                    Later  :                  */
+/*                                              */
+/* **********************************************/
+
+
 void Execution::ft_handle_Delete()
 {
 
 }
 
-void Execution::ft_handle_resource(Client& client)
+void Execution::ft_handle_Redirect()
 {
-    ft_log("status = " << status);
-
-    if(status!=0)
-    {
-        ft_log("failed , status = " << status);
-        ft_set_error(client , status);
-    }
-
-
-    if(req.method!="GET" && req.method!="POST" && req.method!="DELETE")
-    { //methode not allowd at all
-        status = 501;
-        ft_log("failed , status = " << status);
-    }
-
-
-    int f=-1; //methode not allowed in a location
-    for(size_t i = 0 ; i<s_info._methods.size();i++)
-    {
-        if(req.method==s_info._methods[i])
-        {
-            f=i;
-            break;
-        }
-    }
-    if(f==-1)
-    {
-        status = 405;
-        ft_log("failed , status = " << status);
-    }
-
-
-    if(s_info._returnCode==301)
-    {
-        status=s_info._returnCode;
-        ft_log("redirct , status = " << status);
-        // handle the old_page response
-    }
-
-    if(s_info._methods[f]=="GET")
-    {
-        ft_handle_Get();
-    }
-    else if(s_info._methods[f]=="POST")
-    {
-        ft_handle_Post();
-    }
-    else
-    {
-        ft_handle_Delete();
-    }
 
 }
 
