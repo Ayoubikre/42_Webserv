@@ -18,7 +18,8 @@
 #include <cctype>
 #include <cstdio>
 #include <stdexcept>
-
+#include <sys/types.h>
+#include <dirent.h>
 
 #include "../http/HttpRequest.hpp"
 #include "../http/config.hpp"
@@ -43,27 +44,33 @@ class Execution
         LocationConfig s_info;
 
         std::string full_path;
+
         bool cgi_exc;
-        std::string cgi_intr;
-
-        void ft_handle_Get();
-        void ft_handle_G_files(struct stat& info);
-        void ft_handle_G_dir(struct stat& info);
-        void ft_handle_G_autoindex(struct stat& info);
-
-        void ft_handle_Post();
+        std::string cgi_path;
 
 
-        void ft_handle_Delete();
+        void ft_handle_Get(Client& client);
+        void ft_handle_G_dir(Client& client);
+        void ft_handle_G_autoindex(Client& client);
+        void ft_handle_G_files(Client& client, struct stat& info);
 
 
-        void ft_handle_Redirect();
+        void ft_handle_Post(Client& client);
+
+
+        void ft_handle_Delete(Client& client);
+
+
+        void ft_handle_Redirect(Client& client);
+
 
         bool ft_is_cgi();
         void ft_handle_cgi();
 
 
-        void ft_set_rsp_err(Client& client);
+        int ft_error_1(Client& client);
+        void ft_error_2(Client& client);
+        void ft_handle_error(Client& client);
 
     public:
         Execution(Client& client, Config& conf);
@@ -71,4 +78,10 @@ class Execution
         
 };
 
-void ft_set_error(Client& client, int status);
+template <typename T>
+std::string ft_to_string(T value)
+{
+    std::ostringstream ss;
+    ss << value;
+    return ss.str();
+}

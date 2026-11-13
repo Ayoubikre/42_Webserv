@@ -17,7 +17,7 @@ static HttpRequest ft_make_fake_request()
 
     req.method = "GET";
     req.target = "/";
-    req.path = "/dflskjf";
+    req.path = "/old-page";
     req.queryString = "";
     req.version = "HTTP/1.1";
 
@@ -578,10 +578,14 @@ int main(int ac, char **av)
 
 	try{
         Config  config(av[1]);
-		ft_core(config);
+		// ft_core(config);
 
-		// Execution cgi(ft_make_fake_request(),config);
-		// cgi.ft_handle_resource();
+
+        Client client;
+        client.parsed_req =ft_make_fake_request();
+		Execution cgi(client, config);
+		cgi.ft_handle_resource(client);
+
 	}
 	catch (const std::exception& e)
 	{

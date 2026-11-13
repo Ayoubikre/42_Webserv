@@ -8,6 +8,7 @@ struct HttpRequest
 {
 	std::string localHost;
 	int         localPort;
+
 	std::string method;
 	std::string target;
 	std::string path;
@@ -17,4 +18,5 @@ struct HttpRequest
 	
 	size_t contentLength;
 	int    bodyFd;
+	std::string    body;
 };
