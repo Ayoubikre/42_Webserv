@@ -23,6 +23,71 @@ Execution::Execution(Client& client):
     client.rsp.body_size=0;
 }
 
+
+/* **********************************************/
+/*                                              */
+/*                    Main :                    */
+/*                                              */
+/* **********************************************/
+
+void Execution::ft_handle_resource(Client& client, Config& conf)
+{
+    if(ft_select_server(conf)==-1)
+    {
+        ft_handle_error_2(client, 500);
+        return;
+    }
+
+    if(ft_validate_path()==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
+
+    if(ft_select_location()==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
+
+    if(ft_validate_methods()==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
+
+    {
+        ft_resolve_full_path_1();
+        ft_init_cgi_var();
+    }
+    
+
+    if(s_location._returnCode!=0)
+    {
+        ft_handle_Redirect(client);
+    }
+    else if(req.method=="GET")
+    {
+        ft_handle_Get(client);
+    }
+    else if(req.method=="POST")
+    {
+        ft_handle_Post(client);
+    }
+    else if(req.method=="DELETE")
+    {
+        ft_handle_Delete(client);
+    }
+    else
+    {
+        ft_handle_error(client,500);
+    }
+
+    return;
+}
+
+
+
 /* **********************************************/
 /*                                              */
 /*                    Init :                    */
@@ -188,23 +253,14 @@ int Execution::ft_validate_methods()
     return 0;
 }
 
-void Execution::ft_resolve_full_path()
+std::string Execution::ft_resolve_full_path_2()
 {
-    // if(s_location._root.empty()) //should be done in config parsing
-    // {
-    //     status=500;
-    //     return -1;
-    // }
+    return s_location._uploadStore + req.path;
+}
 
-    full_path=s_location._root + req.path;
-
-
-    // redo later , till i confirmed the implentation of subject vs nginx
-
-// Nginx supports both behaviors:
-// Directive	Configuration	Result
-// root	root www;	www/uploads/photo.png
-// alias	alias www/uploads/;	www/uploads/photo.png    
+void Execution::ft_resolve_full_path_1()
+{
+    full_path=s_location._root + req.path;  
 
     return;
 }
@@ -314,69 +370,6 @@ int Execution::ft_handle_path(std::string t, int f, struct stat &info,int &fd)
 
     return 0;
 }
-
-/* **********************************************/
-/*                                              */
-/*                  Resource :                  */
-/*                                              */
-/* **********************************************/
-
-void Execution::ft_handle_resource(Client& client, Config& conf)
-{
-    if(ft_select_server(conf)==-1)
-    {
-        ft_handle_error_2(client, 500);
-        return;
-    }
-
-    if(ft_validate_path()==-1)
-    {
-        ft_handle_error(client,status);
-        return;
-    }
-
-    if(ft_select_location()==-1)
-    {
-        ft_handle_error(client,status);
-        return;
-    }
-
-    if(ft_validate_methods()==-1)
-    {
-        ft_handle_error(client,status);
-        return;
-    }
-
-    {
-        ft_resolve_full_path();
-        ft_init_cgi_var();
-    }
-    
-
-    if(s_location._returnCode!=0)
-    {
-        ft_handle_Redirect(client);
-    }
-    else if(req.method=="GET")
-    {
-        ft_handle_Get(client);
-    }
-    else if(req.method=="POST")
-    {
-        ft_handle_Post(client);
-    }
-    else if(req.method=="DELETE")
-    {
-        ft_handle_Delete(client);
-    }
-    else
-    {
-        ft_handle_error(client,500);
-    }
-
-    return;
-}
-
 
 /* **********************************************/
 /*                                              */
@@ -604,6 +597,7 @@ void Execution::ft_handle_Post(Client& client)
             ft_handle_error(client, 403);
             return;
         }
+        close(fd); fd=-1;
         ft_handle_cgi();
         return;
     }
@@ -616,17 +610,32 @@ void Execution::ft_handle_Post(Client& client)
 
     std::map<std::string, std::string>::iterator itr=req.headers.find("content-type");
     if(itr!=req.headers.end())
-    {
-        if (itr->second.find("multipart/form-data") == 0)
+    {   
+        std::vector<std::string> tmp_1 = ft_split(itr->second, ';');
+        std::string tmp_2 = ft_to_lower(ft_trim(tmp_1[0]));
+
+        if(tmp_2 == "multipart/form-data")
         {
             ft_handle_error(client, 415);
             return;
         }
     }
 
-    // here filesystem validation
+    if(req.path[req.path.size()-1]=='/'  || req.path == s_location._path )
+    {
+        ft_handle_error(client, 400);
+        return;
+    }
 
-    fd=open(full_path.c_str(),O_WRONLY | O_CREAT | O_EXCL, 0644);
+    std::string full_uploade_path=ft_resolve_full_path_2();
+
+    if(ft_handle_path(full_uploade_path, 1, info, fd)==-1)
+    {
+        ft_handle_error(client, status);
+        return;
+    }
+
+    fd=open(full_uploade_path.c_str(),O_WRONLY | O_CREAT | O_EXCL, 0644);
     if(fd==-1)
     {
         if (errno == EEXIST)
@@ -643,45 +652,41 @@ void Execution::ft_handle_Post(Client& client)
         return ;
     }
 
+    size_t count=0;
+    while(count<req.body.size())
+    {
+        ssize_t n=write(fd, req.body.data()+count,req.body.size()-count);
+        if(n<=0)
+        {
+            close(fd);
+            if(std::remove(full_uploade_path.c_str()) != 0)
+                std::cerr << "Upload cleanup failed" << std::endl;
+            ft_handle_error(client, 500);
+            return;
+        }
+        count+=n;
+    }
 
-    // size_t count=0;
-    // while(count<req.body.size())
-    // {
-    //     ssize_t n=write(fd, req.body.data()+count,req.body.size()-count);
-    //     if(n==-1)
-    //     {
-    //         if (errno == EINTR)
-    //             continue;
-    //         close(fd);
-    //         std::remove(full_path.c_str());
-    //         ft_handle_error(client, 500);
-    //         return;
-    //     }
-    //     if(n==0)
-    //     {
-    //         close(fd);
-    //         std::remove(full_path.c_str());
-    //         ft_handle_error(client, 500);
-    //         return;
-    //     }
-    //     count+=n;
-    // }
-
-    // if (close(fd) == -1)
-    // {
-    //     ft_handle_error(client, 500);
-    //     return;
-    // }
+    if (close(fd) == -1)
+    {
+        fd=-1;
+        if(std::remove(full_uploade_path.c_str()) != 0)
+            std::cerr << "Upload cleanup failed" << std::endl;
+        ft_handle_error(client, 500);
+        return;
+    }
 
     client.rsp.status_code=201;
 
     if (client.rsp.body_fd != -1)
         close(client.rsp.body_fd);
     client.rsp.body_fd=-1;
+    fd=-1;
 
     client.rsp.body.clear();
     client.rsp.body_size=0;
 
+    client.rsp.headers.clear();
     client.rsp.headers["Location"] = req.path;
     client.rsp.headers["Content-Length"] = "0";
 }
@@ -894,6 +899,8 @@ void Execution::ft_handle_Redirect(Client& client)
 void Execution::ft_handle_cgi()
 {
 
+
+    
     return;
 }
 
@@ -922,6 +929,18 @@ std::vector<std::string>	Execution::ft_split(const std::string& str, char del) c
 	return res;
 }
 
+std::string Execution::ft_trim(const std::string& str)
+{
+    size_t first = str.find_first_not_of(" \t\n\r\f\v");
+    if (first == std::string::npos)
+            return "" ;
+
+    size_t last = str.find_last_not_of(" \t\n\r\f\v");
+
+    return str.substr(first, (last - first + 1));
+}
+
+
 std::string	Execution::ft_to_lower(const std::string& str) const{
 	std::string	result;
 
@@ -943,7 +962,6 @@ std::string Execution::ft_mime_types()
         return "application/octet-stream";
 
     std::string ext=ft_to_lower(tmp_2.back());
-    // std::string ext=ft_to_lower(tmp_2[tmp_2.size()-1]);
 
     if (ext == "html" || ext == "htm")
         return "text/html";
