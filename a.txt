@@ -1,0 +1,64 @@
+to do :
+
+    std::tolower , not allowed //aw
+    std::remove  , not allowed //ay
+
+//-------------------------------
+
+request parsing :
+
+    Percent decoding like %20=="space"
+
+config:
+
+**Missing configuration validation checks**
+
+**1. Location paths (`location`)**
+
+Reject:
+- Empty location paths.
+- Paths not starting with `/`.
+- Exact `.` components: `/uploads/./test`
+- Exact `..` components: `/uploads/../test`
+- Consecutive slashes: `/uploads//test`
+- Duplicate locations.
+
+Accept:
+- `/`
+- `/uploads`
+- `/uploads/`
+- `/....../uploads`
+- `/uploads/test....txt`
+
+`/uploads` and `/uploads/` are distinct locations, not duplicates.
+
+**2. CGI extensions (`cgi_ext`)**
+
+Reject:
+- `py` — missing leading dot.
+- `.` — empty extension.
+- `.py/images` — contains `/`.
+- `.tar.py` — multiple dots (our detection uses the last extension).
+- Duplicate extension mappings within the same location.
+- Empty interpreter paths.
+
+Accept:
+- `.py`
+- `.sh`
+- `.php`
+- Multiple different CGI extensions within the same location.
+
+**3. Root (`root`)**
+
+- Every non-redirect location must have an effective, nonempty root.
+- Redirect locations don't require a root.
+
+**4. Upload configuration**
+
+- If `upload_enable` is `on`, `upload_store` must be provided and nonempty.
+
+**5. Index (`index`)**
+
+- Reject `.` and `..` as index filenames.
+- Reject absolute paths.
+- Reject `/` inside the index filename if we only support simple filenames such as `index.html` and `index.py`.

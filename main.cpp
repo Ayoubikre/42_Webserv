@@ -1,6 +1,5 @@
 #include "inc/main.hpp"
 
-
 // ============================================================
 // FAKE REQUEST CONFIGURATION
 // Change the active block to test a different resource.
@@ -10,84 +9,34 @@ static HttpRequest ft_make_fake_request()
 {
     HttpRequest req;
 
-                //get :
-
-    req.localHost = "0.0.0.0";
+    // Connection information (Dev 1)
     req.localPort = 8080;
+    req.localHost = "127.0.0.1";
 
+    // Host header information (Dev 2)
+    req.port = "8080";
+    req.host = " webserv.local";
+
+    // Request line
     req.method = "GET";
-    req.target = "/";
+    req.target = "/old-page";
     req.path = "/old-page";
     req.queryString = "";
     req.version = "HTTP/1.1";
 
+    // Headers
     req.headers["host"] = "localhost:8080";
     req.headers["accept"] = "text/html";
     req.headers["connection"] = "keep-alive";
 
-    req.contentLength = 0;
+    // Body
     req.bodyFd = -1;
-
-
-                // get cgi :
-
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
-
-    // req.method = "GET";
-    // req.target = "/cgi/test.py?name=noctis&age=22";
-    // req.path = "/cgi/test.py";
-    // req.queryString = "name=noctis&age=22";
-    // req.version = "HTTP/1.1";
-
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["accept"] = "text/html";
-    // req.headers["user-agent"] = "Manual-Test-Client";
-
-    // req.contentLength = 0;
-    // req.bodyFd = -1;
-
-
-                //post :
-
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
-
-    // req.method = "POST";
-    // req.target = "/upload";
-    // req.path = "/upload";
-    // req.queryString = "";
-    // req.version = "HTTP/1.1";
-
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["content-type"] = "text/plain";
-    // req.headers["content-length"] = "28";
-
-    // req.contentLength = body.size();
-    // req.bodyFd = fd;
-
-
-
-                //delet :
-
-    // req.localHost = "0.0.0.0";
-    // req.localPort = 8080;
-
-    // req.method = "DELETE";
-    // req.target = "/uploads/test.txt";
-    // req.path = "/uploads/test.txt";
-    // req.queryString = "";
-    // req.version = "HTTP/1.1";
-
-    // req.headers["host"] = "localhost:8080";
-    // req.headers["connection"] = "close";
-
-    // req.contentLength = 0;
-    // req.bodyFd = -1;
-
+    req.body = "";
+    req.b_size = req.body.size();
 
     return req;
 }
+
 
 
 static const char* ft_status_text(int status)
@@ -487,8 +436,8 @@ int ft_core(Config&  config)
                 {
 					client.parsed_req =ft_make_fake_request();
 
-                    Execution cgi(client,config);
-                    cgi.ft_handle_resource(client);
+                    Execution cgi(client);
+                    cgi.ft_handle_resource(client,config);
                     
 
                     send_offsets[fd] = 0;
@@ -580,11 +529,10 @@ int main(int ac, char **av)
         Config  config(av[1]);
 		// ft_core(config);
 
-
         Client client;
         client.parsed_req =ft_make_fake_request();
-		Execution cgi(client, config);
-		cgi.ft_handle_resource(client);
+		Execution cgi(client);
+		cgi.ft_handle_resource(client, config);
 
 	}
 	catch (const std::exception& e)

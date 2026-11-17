@@ -1,89 +1,138 @@
 #include "../../inc/main.hpp"
 
-
-
 /* **********************************************/
 /*                                              */
 /*               Constructor :                  */
 /*                                              */
 /* **********************************************/
 
+Execution::Execution(Client& client):
+        status(0),
+        req(client.parsed_req),
+        cgi_exc(false),
+        cgi_path("")
+{    
+    client.rsp.status_code=status;
+    client.rsp.body.clear();
+    client.rsp.headers.clear();
+    client.rsp.body_fd=-1;
+    client.rsp.body_size=0;
+}
 
+/* **********************************************/
+/*                                              */
+/*                    Init :                    */
+/*                                              */
+/* **********************************************/
 
-Execution::Execution(Client& client, Config& conf): status(0),req(client.parsed_req),cgi_exc(false),cgi_path("")
+int Execution::ft_select_server(Config& conf)
 {
-        // selecting the server :
-    int f=0;
-    for(size_t i=0; i<conf._servers.size();i++)
+    int f=-1;
+    size_t i=0;
+
+    while(i<conf._servers.size())
     { 
-        // check host name later too, not jsut ports
-        if(conf._servers[i]._port==req.localPort)
+        if(conf._servers[i]._port==req.localPort )
         {
-            f=1;
-            s_conf=conf._servers[i];
-            break;
+            if(conf._servers[i]._host==req.localHost)
+            {
+                s_conf=conf._servers[i];
+                return 0;
+            }
+            if(conf._servers[i]._host=="0.0.0.0" && f==-1)
+                f = i;         
         }
+        i++;
     }
-    if(f==0) //default or an error, that for later dx 
-        s_conf=conf._servers[0];
-    // if(f==0)
-    // {
-    //     status=400;
-    //     return;
-    // }
 
+    if(f != -1)
+    {
+        s_conf=conf._servers[f];
+        return 0;
+    }
 
-            // validation of the req path :
+    return -1;
+}
+
+int Execution::ft_validate_path()
+{
     if(req.path.empty()||req.path[0]!='/')
     {
         status=400;
-        return;
+        return -1;
     }
     for(size_t i=0; i<req.path.size() ; i++)
     {
         if(req.path[i]=='\0')
         {
             status=400;
-            return;
+            return -1;
         }
     }
 
+    std::vector<std::string> tmp_1=ft_split(req.path, '/');
+    std::vector<std::string> tmp_2 ;
 
+    bool ff=(tmp_1.back().empty() || tmp_1.back()=="." || tmp_1.back()=="..");
 
-            //handle later , req path :
+    for(size_t i=0;i<tmp_1.size();i++)
+    {
+        if(tmp_1[i].empty() || tmp_1[i]==".")
+            continue;
+        else if(tmp_1[i]=="..")
+        {
+            if(tmp_2.empty())
+            {
+                status=403;
+                return -1;
+            }
+            else 
+                tmp_2.pop_back();
+        }
+        else
+            tmp_2.push_back(tmp_1[i]);
+    }
 
-// No unsafe .. traversal	/../../etc/passwd	403
-// Valid percent encoding, if not already checked by Dev 2	/test%ZZ	400
+    req.path.clear();
+    for(size_t i=0;i<tmp_2.size();i++)
+    {
+        req.path += "/";
+        req.path += tmp_2[i];
+    }
 
+    if(tmp_2.empty() || ff)
+    {
+        req.path+="/";
+    }
 
+    return 0;
+}
 
-            // selecting the match location :
+int Execution::ft_select_location()
+{
     std::string tmp;
     std::string tmp_path;
 
-    // ft_log("--------- " << s_conf._locations.size() << " ---------\n");
-    // ft_log("req_path : " << req.path);
-    // ft_log("-------------------------------");
-
     for(size_t i=0;i<s_conf._locations.size(); i++)
     {
+        std::string P_location = s_conf._locations[i]._path;
         size_t x=0;
         size_t y=0;
 
-        while(x<s_conf._locations[i]._path.size() && y<req.path.size() && s_conf._locations[i]._path[x]==req.path[y])
+        while( x < P_location.size() 
+            && y < req.path.size() 
+            && P_location[x] == req.path[y])
         {
             x++;y++;
         }
 
-        if(x==s_conf._locations[i]._path.size())
+        if(x==P_location.size())
         {
-            if(s_conf._locations[i]._path=="/" && tmp_path.size()<2) // fix the edge case of / if the confige file was not order corctly 
+            if( y==req.path.size()
+                || P_location[P_location.size()-1]=='/'
+                || req.path[y]=='/')
             {
-                tmp_path=s_conf._locations[i]._path;
-            }
-            else if(y==req.path.size() || req.path[y]=='/')
-            {
-                tmp_path=s_conf._locations[i]._path;
+                tmp_path=P_location;
             }
 
             if (tmp_path.size() > tmp.size())// fix the edge case whre it dont update if it match / first that it match /xxxxx caus they have same numberof slashs
@@ -92,85 +141,171 @@ Execution::Execution(Client& client, Config& conf): status(0),req(client.parsed_
             }
         }
         else
-        {
-            // ft_log("--------- " << i << " ---------");
-            // ft_log("Failed ? : ");
-            // ft_log("conf : " << s_conf._locations[i]._path);
-            // ft_log("tmp_path : " << tmp_path);
-            // ft_log("tmp : " << tmp);
-            // ft_log("-------------------------------");
             continue;
-        }
-        
-        // ft_log("--------- " << i << " ---------");
-        // ft_log("conf : " << s_conf._locations[i]._path);
-        // ft_log("tmp_path : " << tmp_path);
-        // ft_log("tmp : " << tmp);
-        // ft_log("-------------------------------");
 
         tmp_path="";
     }
     if(s_conf._locations.empty() || tmp=="")
     {
         status=404;
-        return ;
+        return -1;
     }
-
-
-        // ft_log("\n-------------------------------");
-        // ft_log("Finale ");
-        // ft_log("tmp_path : " << tmp_path);
-        // ft_log("tmp : " << tmp);
-        // ft_log("-------------------------------");
 
     for(size_t i=0;i<s_conf._locations.size(); i++)
     {
         if(tmp==s_conf._locations[i]._path)
-            s_info=s_conf._locations[i];
+            s_location=s_conf._locations[i];
     }
 
-    // ft_log(">> "<<s_info._path);
-    // ft_log(">> "<<s_info._root);
+    return 0;
+}
 
-
-            //creat the full path :
-    if(!s_info._root.empty())
+int Execution::ft_validate_methods()
+{
+    if(req.method!="GET" && req.method!="POST" && req.method!="DELETE")
     {
-        full_path=s_info._root + req.path;
+        status = 501;
+        return -1;
     }
 
-
-            // init the cgi variable :
-    if(!s_info._cgi.empty())
+    size_t i = 0;
+    while(i<s_location._methods.size())
     {
-        size_t pos = full_path.find_last_of('.');
-        if (pos != std::string::npos)
+        if(req.method==s_location._methods[i])
+            break;
+        i++;
+    }
+    if(i==s_location._methods.size())
+    {
+        status = 405;
+        return -1;
+    }
+
+    return 0;
+}
+
+void Execution::ft_resolve_full_path()
+{
+    // if(s_location._root.empty()) //should be done in config parsing
+    // {
+    //     status=500;
+    //     return -1;
+    // }
+
+    full_path=s_location._root + req.path;
+
+
+    // redo later , till i confirmed the implentation of subject vs nginx
+
+// Nginx supports both behaviors:
+// Directive	Configuration	Result
+// root	root www;	www/uploads/photo.png
+// alias	alias www/uploads/;	www/uploads/photo.png    
+
+    return;
+}
+
+void Execution::ft_init_cgi_var()
+{
+    cgi_exc = false;
+    cgi_path.clear();
+
+    if(!s_location._cgi.empty())
+    {
+        std::vector<std::string> tmp=ft_split(full_path, '.');
+
+        if (tmp.size() < 2)
+            return;
+
+        std::map<std::string, std::string>::iterator itr= s_location._cgi.find("."+tmp.back());
+
+        if(itr!=s_location._cgi.end())
         {
-            std::string tmp_cgi=full_path.substr(pos);
-            size_t pos2 = tmp_cgi.find_first_of('/');
-            if (pos2 != std::string::npos)
-            {
-                tmp_cgi=tmp_cgi.substr(0,pos2);
-            }
-            std::map<std::string, std::string>::const_iterator it =
-                s_info._cgi.find(tmp_cgi);
-
-            if (it != s_info._cgi.end())
-            {
-                cgi_exc = true;
-                cgi_path = it->second;
-            }
+            cgi_exc = true;
+            cgi_path = itr->second;
         }
     }
 
-    //do the req cons:
-    
-    client.rsp.status_code=status;
-    client.rsp.body.clear();
-    client.rsp.body_fd=-1;
-    client.rsp.body_size=0;
+    return;
 }
 
+int Execution::ft_handle_path(std::string t, int f)
+{
+    int fd=-1;
+    struct stat info;
+    std::vector<std::string> tmp_1=ft_split(t, '/');
+    std::string tmp_3="";
+
+    if(t.empty())
+    {
+        status=500;
+        return -1;
+    }
+
+    for(size_t i=0; i<tmp_1.size();i++)
+    {
+        if(i==0 && tmp_1[i].empty())
+        {
+            tmp_3="/";
+        }
+        else if(i==0 && !tmp_1[i].empty())
+        {
+            tmp_3=tmp_1[i];
+        }
+        else
+        {
+            if (tmp_3[tmp_3.size() - 1] != '/')
+                tmp_3 += "/";
+            tmp_3 += tmp_1[i];
+        }
+            
+
+        if(i==tmp_1.size()-1) // last file
+        {  
+            if(f) //post case
+                return 0;
+
+            if (stat(tmp_3.c_str(), &info) == -1)
+            {
+                if (errno == ENOENT || errno == ENOTDIR)
+                    status = 404;
+                else if (errno == EACCES || errno == EPERM || errno == ELOOP)
+                    status = 403;
+                else
+                    status = 500;
+
+                return -1;
+            }
+            if (!S_ISREG(info.st_mode) && !S_ISDIR(info.st_mode))
+            {
+                status=403;
+                return -1;
+            }
+
+            fd=open(tmp_3.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+        }
+        else
+        {
+            fd=open(tmp_3.c_str(), O_RDONLY | O_NOFOLLOW |  O_NONBLOCK | O_DIRECTORY);
+        }
+
+        if(fd==-1)
+        {
+            if (errno == ENOENT || errno == ENOTDIR)
+                status = 404;
+            else if (errno == EACCES || errno == EPERM || errno == ELOOP)
+                status = 403;
+            else
+                status = 500;
+
+            return -1;
+        }
+        else
+            close(fd);
+    }
+
+    return 0;
+}
 
 /* **********************************************/
 /*                                              */
@@ -178,52 +313,43 @@ Execution::Execution(Client& client, Config& conf): status(0),req(client.parsed_
 /*                                              */
 /* **********************************************/
 
-void Execution::ft_handle_resource(Client& client)
+void Execution::ft_handle_resource(Client& client, Config& conf)
 {
-    if(status!=0)
-    {   
-        ft_handle_error(client);
+    if(ft_select_server(conf)==-1)
+    {
+        ft_handle_error_2(client, 500);
         return;
     }
 
-
-
-    if(req.method!="GET" && req.method!="POST" && req.method!="DELETE")
+    if(ft_validate_path()==-1)
     {
-        status = 501;
-        ft_handle_error(client);
-        return ;
-    }
-
-
-
-    int f=0;
-    for(size_t i = 0 ; i<s_info._methods.size();i++)
-    {
-        if(req.method==s_info._methods[i])
-        {
-            f=1;
-            break;
-        }
-    }
-    if(!f)
-    {
-        status = 405;
-        ft_handle_error(client);
+        ft_handle_error(client,status);
         return;
     }
 
+    if(ft_select_location()==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
 
+    if(ft_validate_methods()==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
 
-    if(s_info._returnCode!=0)
+    {
+        ft_resolve_full_path();
+        ft_init_cgi_var();
+    }
+    
+
+    if(s_location._returnCode!=0)
     {
         ft_handle_Redirect(client);
-        return;
     }
-
-
-
-    if(req.method=="GET")
+    else if(req.method=="GET")
     {
         ft_handle_Get(client);
     }
@@ -231,9 +357,13 @@ void Execution::ft_handle_resource(Client& client)
     {
         ft_handle_Post(client);
     }
-    else
+    else if(req.method=="DELETE")
     {
         ft_handle_Delete(client);
+    }
+    else
+    {
+        ft_handle_error(client,500);
     }
 
     return;
@@ -277,7 +407,7 @@ void Execution::ft_handle_G_autoindex(Client& client)
             
         //do later "5. Escape filenames before adding them to HTML"
         ss << "<li><a href=\""
-           << name
+           <<  name
            << "\">"
            << name
            << "</a></li>";
@@ -338,10 +468,10 @@ void Execution::ft_handle_G_dir(Client& client)
 {
     struct stat info;
     
-    if(!s_info._index.empty())
+    if(!s_location._index.empty())
     {
         full_path+="/";
-        full_path+=s_info._index;
+        full_path+=s_location._index;
 
             if(stat(full_path.c_str(), &info)==-1)
             {
@@ -360,7 +490,7 @@ void Execution::ft_handle_G_dir(Client& client)
         return;
     }
     
-    if(s_info._autoindex)
+    if(s_location._autoindex)
     {
         ft_handle_G_autoindex(client);
     }
@@ -375,16 +505,20 @@ void Execution::ft_handle_G_dir(Client& client)
 
 void Execution::ft_handle_Get(Client& client)
 {
-    // ft_validate_pathe2(); //valisdt safty of path  of root.
-
     if(cgi_exc)
     {
-        // ft_handle_cgi();
+        ft_handle_cgi();
         return ;
     }
     
+    if(ft_handle_path(full_path, 0)==-1)
+    {
+        ft_handle_error(client,status);
+        return;
+    }
+    
     struct stat info;
-
+    
     if(stat(full_path.c_str(), &info)==-1)
     {
         if(errno==ENOENT || errno==ENOTDIR)
@@ -393,7 +527,7 @@ void Execution::ft_handle_Get(Client& client)
             status = 403;
         else
             status = 500;
-        ft_handle_error(client);
+        ft_handle_error(client, status);
         return;
     }
     else
@@ -408,8 +542,7 @@ void Execution::ft_handle_Get(Client& client)
         }
         else
         {
-            status = 403;
-            ft_handle_error(client);
+            ft_handle_error(client,403);
         }
     }
 
@@ -433,7 +566,7 @@ void Execution::ft_handle_Post(Client& client)
         return;
     }
 
-    if(!s_info._uploadEnable)
+    if(!s_location._uploadEnable)
     {
         status=403;
         ft_handle_error(client);
@@ -576,7 +709,7 @@ void Execution::ft_handle_Delete(Client& client)
 
 /* **********************************************/
 /*                                              */
-/*                  Response :                  */
+/*                   Errors :                   */
 /*                                              */
 /* **********************************************/
 
@@ -611,7 +744,7 @@ void Execution::ft_error_2(Client& client)
 {
     std::stringstream ss;
     ss << "<html><body><h1>"
-       << status
+       << client.rsp.status_code
        << "Error" // change it later to custome msg
        << "</h1></body></html>";
 
@@ -627,18 +760,18 @@ void Execution::ft_error_2(Client& client)
     return;
 }
 
-void Execution::ft_handle_error(Client& client)
+void Execution::ft_handle_error(Client& client, int s)
 {
-    client.rsp.status_code=status;
+    client.rsp.status_code=s;
 
     client.rsp.headers["Content-Type"] = "text/html";
     if(status==405)
     {
         std::string tmp;
-        for(size_t i=0; i< s_info._methods.size();i++)
+        for(size_t i=0; i< s_location._methods.size();i++)
         {
-            tmp+=s_info._methods[i];
-            if(i<s_info._methods.size()-1)
+            tmp+=s_location._methods[i];
+            if(i<s_location._methods.size()-1)
                 tmp+=", ";
         }
         client.rsp.headers["Allow"] = tmp;
@@ -649,11 +782,26 @@ void Execution::ft_handle_error(Client& client)
     ft_error_2(client);
 }
 
+void Execution::ft_handle_error_2(Client& client, int s)
+{
+    client.rsp.status_code=s;
+    client.rsp.headers["Content-Type"] = "text/html";
+
+    ft_error_2(client);
+}
+
+
+/* **********************************************/
+/*                                              */
+/*                 Redirect :                   */
+/*                                              */
+/* **********************************************/
+
 void Execution::ft_handle_Redirect(Client& client)
 {
-    client.rsp.status_code=s_info._returnCode;
+    client.rsp.status_code=s_location._returnCode;
 
-    client.rsp.headers["Location"] = s_info._returnTarget;
+    client.rsp.headers["Location"] = s_location._returnTarget;
     client.rsp.headers["Content-Length"]="0";
 
     if(client.rsp.body_fd!=-1)
@@ -665,8 +813,6 @@ void Execution::ft_handle_Redirect(Client& client)
     
     return;
 }
-
-
 
 
 
@@ -689,4 +835,38 @@ void Execution::ft_handle_cgi()
 }
 
 
+/* **********************************************/
+/*                                              */
+/*                  helpers :                   */
+/*                                              */
+/* **********************************************/
 
+std::vector<std::string>	Execution::ft_split(const std::string& str, char del) const{
+	std::vector<std::string>	res;
+	size_t						start;
+	size_t						pos;
+	
+	start = 0;
+	while (true){
+		pos = str.find(del, start);
+		if (pos == std::string::npos){
+			res.push_back(str.substr(start));
+			break;
+		}
+		res.push_back(str.substr(start, pos - start));
+		start = pos + 1;
+	}
+	return res;
+}
+
+std::string	Execution::ft_to_lower(const std::string& str) const{
+	std::string	result;
+
+	result = str;
+    for (size_t i = 0; i < result.size(); i++)
+    {
+        if (result[i] >= 'A' && result[i] <= 'Z')
+            result[i] = result[i] + ('a' - 'A');
+    }
+	return result;
+}
