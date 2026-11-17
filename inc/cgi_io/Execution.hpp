@@ -51,9 +51,10 @@ class Execution
     private:
             //  Get :
         void ft_handle_Get(Client& client);
-        void ft_handle_G_dir(Client& client);
+        void ft_handle_G_dir(Client& client, struct stat& info, int& fd);
         void ft_handle_G_autoindex(Client& client);
-        void ft_handle_G_files(Client& client, struct stat& info);
+        void ft_handle_G_files(Client& client, struct stat& info, int& fd);
+        std::string ft_mime_types();
 
             //  Post :
         void ft_handle_Post(Client& client);
@@ -63,6 +64,7 @@ class Execution
 
             //  Red :
         void ft_handle_Redirect(Client& client);
+        void ft_handle_Redirect_2(Client& client);
 
             //  Cgi :
         bool ft_is_cgi();
@@ -76,7 +78,7 @@ class Execution
 
             //  Others :
         std::vector<std::string> ft_split(const std::string& str, char del) const;
-        std::string	Execution::ft_to_lower(const std::string& str) const;
+        std::string ft_to_lower(const std::string& str) const;
 
 
             // init :
@@ -86,7 +88,7 @@ class Execution
         int ft_validate_methods();
         void ft_init_cgi_var();
         void ft_resolve_full_path();
-        int ft_handle_path(std::string t, int f);
+        int ft_handle_path(std::string t, int f, struct stat &info,int &fd);
 
 
     public:
@@ -100,47 +102,4 @@ std::string ft_to_string(T value)
     std::ostringstream ss;
     ss << value;
     return ss.str();
-}
-
-
-
-
-int Execution::ft_select_server(Config& conf)
-{
-    for (int pass = 0; pass < 2; pass++)
-    {
-        int f = -1;
-
-        for (size_t i = 0; i < conf._servers.size(); i++)
-        {
-            if (conf._servers[i]._port != req.localPort)
-                continue;
-
-            if (pass == 0 &&
-                conf._servers[i]._host != req.localHost)
-                continue;
-
-            if (pass == 1 &&
-                conf._servers[i]._host != "0.0.0.0")
-                continue;
-
-            if (ft_to_lower(conf._servers[i]._serverName)
-                == ft_to_lower(req.host))
-            {
-                s_conf = conf._servers[i];
-                return 0;
-            }
-
-            if (f == -1)
-                f = i;
-        }
-
-        if (f != -1)
-        {
-            s_conf = conf._servers[f];
-            return 0;
-        }
-    }
-
-    return -1;
 }

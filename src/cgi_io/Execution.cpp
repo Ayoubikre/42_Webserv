@@ -229,12 +229,10 @@ void Execution::ft_init_cgi_var()
     return;
 }
 
-int Execution::ft_handle_path(std::string t, int f)
+int Execution::ft_handle_path(std::string t, int f, struct stat &info,int &fd)
 {
-    int fd=-1;
-    struct stat info;
     std::vector<std::string> tmp_1=ft_split(t, '/');
-    std::string tmp_3="";
+    std::string tmp_2;
 
     if(t.empty())
     {
@@ -246,17 +244,17 @@ int Execution::ft_handle_path(std::string t, int f)
     {
         if(i==0 && tmp_1[i].empty())
         {
-            tmp_3="/";
+            tmp_2="/";
         }
         else if(i==0 && !tmp_1[i].empty())
         {
-            tmp_3=tmp_1[i];
+            tmp_2=tmp_1[i];
         }
         else
         {
-            if (tmp_3[tmp_3.size() - 1] != '/')
-                tmp_3 += "/";
-            tmp_3 += tmp_1[i];
+            if (tmp_2[tmp_2.size() - 1] != '/')
+                tmp_2 += "/";
+            tmp_2 += tmp_1[i];
         }
             
 
@@ -265,7 +263,7 @@ int Execution::ft_handle_path(std::string t, int f)
             if(f) //post case
                 return 0;
 
-            if (stat(tmp_3.c_str(), &info) == -1)
+            if (stat(tmp_2.c_str(), &info) == -1)
             {
                 if (errno == ENOENT || errno == ENOTDIR)
                     status = 404;
@@ -282,11 +280,11 @@ int Execution::ft_handle_path(std::string t, int f)
                 return -1;
             }
 
-            fd=open(tmp_3.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+            fd=open(tmp_2.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
         }
         else
         {
-            fd=open(tmp_3.c_str(), O_RDONLY | O_NOFOLLOW |  O_NONBLOCK | O_DIRECTORY);
+            fd=open(tmp_2.c_str(), O_RDONLY | O_NOFOLLOW |  O_NONBLOCK | O_DIRECTORY);
         }
 
         if(fd==-1)
@@ -300,8 +298,11 @@ int Execution::ft_handle_path(std::string t, int f)
 
             return -1;
         }
-        else
+        else if(i!=tmp_1.size()-1)
+        {
             close(fd);
+            fd=-1;
+        }
     }
 
     return 0;
@@ -387,32 +388,49 @@ void Execution::ft_handle_G_autoindex(Client& client)
             status = 403;
         else
             status = 500;
-        ft_handle_error(client);
+
+        ft_handle_error(client, status);
         return;
     }
+
 
     struct dirent *t2;
     std::ostringstream ss;
 
-    ss << "<html><body><h1>Index of "
-        << req.path
-        << "</h1><ul>";
+    ss << "<html> <body>"    
+        << "<h1> Index of " << req.path << " </h1>"
+        << "<ul>";
 
-    while ((t2 = readdir(t)) != NULL)
+    while (1)
     {
+        errno=0;
+        t2 = readdir(t);
+        if(!t2)
+        {
+            if(errno!=0)
+            {
+                closedir(t);
+                ft_handle_error(client, 500);
+                return;
+            }
+            break;
+        }
+
         std::string name = t2->d_name;
 
         if (name == "." || name == "..")
             continue;
             
-        //do later "5. Escape filenames before adding them to HTML"
-        ss << "<li><a href=\""
-           <<  name
-           << "\">"
-           << name
-           << "</a></li>";
+        ss << "<li>"   //later : encodeing space -> %20
+            << "<a href=\"" << req.path + name << "\">"
+            << name << "</a>"
+            << "</li>";
     }
-    ss  <<"</ul> </body> </html>";
+    
+    ss <<"</ul>"
+        <<"</body> </html>";
+    
+    closedir(t);
 
     client.rsp.body=ss.str();
 
@@ -427,67 +445,88 @@ void Execution::ft_handle_G_autoindex(Client& client)
     client.rsp.headers["Content-Type"] = "text/html";
     client.rsp.headers["Content-Length"]=ft_to_string(client.rsp.body_size);
 
-    closedir(t);
     return;
 }
     
 
-void Execution::ft_handle_G_files(Client& client, struct stat& info)
+std::string Execution::ft_mime_types()
 {
-    int fd=open(full_path.c_str(), O_RDONLY);    
-    if(fd==-1)
-    {
-        if(errno==ENOENT || errno==ENOTDIR)
-            status = 404;
-        else if (errno == EACCES || errno == EPERM)
-            status = 403;
-        else
-            status = 500;
-        ft_handle_error(client);
-        return ;
-    }
 
+}
+
+void Execution::ft_handle_G_files(Client& client, struct stat& info, int& fd)
+{
     if(client.rsp.body_fd!=-1)
         close(client.rsp.body_fd);
     client.rsp.body_fd=fd;
+    fd=-1;
     
     client.rsp.status_code=200;
     
     client.rsp.body="";
     client.rsp.body_size=info.st_size;
 
-    // need to redo this later to have all the types included like    .js / .css / .....
-    client.rsp.headers["Content-Type"] = "text/html";
-    // client.rsp.headers["Content-Type"] = ft_get_type(full_path);
-
-    client.rsp.headers["Content-Length"]=ft_to_string(client.rsp.body_size);
+    client.rsp.headers["Content-Type"] = ft_mime_types();
+    client.rsp.headers["Content-Length"] = ft_to_string(client.rsp.body_size);
 }
 
 
-void Execution::ft_handle_G_dir(Client& client)
-{
-    struct stat info;
+void Execution::ft_handle_G_dir(Client& client, struct stat& info, int& fd)
+{    
+    if(req.path[req.path.size()-1]!='/')    //later
+    {
+        close(fd);
+        ft_handle_Redirect_2(client);
+        return;
+    }
     
     if(!s_location._index.empty())
     {
-        full_path+="/";
-        full_path+=s_location._index;
+        int fd_2=-1;
+        struct stat info_2;
 
-            if(stat(full_path.c_str(), &info)==-1)
+        std::string tmp_index_path = full_path;
+        
+        if(full_path[full_path.size()-1]!='/')
+            tmp_index_path+="/";
+        tmp_index_path+= s_location._index;//fix the bug of missing index file
+
+        if(ft_handle_path(tmp_index_path, 0 ,info_2, fd_2)==-1)
+        {
+            if(status != 404)
             {
-                if (errno == EACCES || errno == EPERM)
-                    status = 403;
+                close(fd);
+                ft_handle_error(client, status);
+                return;
+            }
+            status=0;
+        }
+        else
+        {
+            if(S_ISREG(info_2.st_mode))
+            {
+                full_path=tmp_index_path;
+                ft_init_cgi_var();
+
+                if(cgi_exc)
+                {
+                    close(fd);
+                    close(fd_2);
+                    // ft_handle_cgi()
+                    return;
+                }
                 else
-                    status = 500;
-                ft_handle_error(client);
+                {
+                    close(fd);
+                    ft_handle_G_files(client, info_2 ,fd_2);
+                    return ;
+                }
             }
             else
             {
-                if(S_ISREG(info.st_mode))
-                    ft_handle_G_files(client, info);
+                close(fd_2);
             }
-            
-        return;
+        }
     }
     
     if(s_location._autoindex)
@@ -496,54 +535,44 @@ void Execution::ft_handle_G_dir(Client& client)
     }
     else
     {
-        status=403;
-        ft_handle_error(client);
+        ft_handle_error(client, 403);
     }
+    close(fd);
     return;
 }
 
 
 void Execution::ft_handle_Get(Client& client)
 {
-    if(cgi_exc)
-    {
-        ft_handle_cgi();
-        return ;
-    }
-    
-    if(ft_handle_path(full_path, 0)==-1)
+    int fd = -1;
+    struct stat info;
+
+    if(ft_handle_path(full_path, 0, info, fd)==-1)
     {
         ft_handle_error(client,status);
         return;
     }
     
-    struct stat info;
-    
-    if(stat(full_path.c_str(), &info)==-1)
+    if(S_ISREG(info.st_mode))
     {
-        if(errno==ENOENT || errno==ENOTDIR)
-            status = 404;
-        else if (errno == EACCES || errno == EPERM)
-            status = 403;
+        if(cgi_exc)
+        {
+            close(fd);
+            // ft_handle_cgi(client, info);
+        }
         else
-            status = 500;
-        ft_handle_error(client, status);
-        return;
+        {
+            ft_handle_G_files(client, info, fd);
+        }
+    }
+    else if(S_ISDIR(info.st_mode))
+    {
+        ft_handle_G_dir(client, info, fd);
     }
     else
     {
-        if(S_ISREG(info.st_mode))
-        {
-            ft_handle_G_files(client, info);
-        }
-        else if(S_ISDIR(info.st_mode))
-        {
-            ft_handle_G_dir(client);
-        }
-        else
-        {
-            ft_handle_error(client,403);
-        }
+        close(fd);
+        ft_handle_error(client, 403);
     }
 
     return ;
@@ -797,6 +826,26 @@ void Execution::ft_handle_error_2(Client& client, int s)
 /*                                              */
 /* **********************************************/
 
+void Execution::ft_handle_Redirect_2(Client& client)
+{
+    std::string new_target=req;
+    req.path+="?";
+    client.rsp.headers["Location"] = req.path+req.queryString;
+    client.rsp.headers["Content-Length"]="0";
+    
+    
+    client.rsp.status_code=301;
+
+    if(client.rsp.body_fd!=-1)
+        close(client.rsp.body_fd);
+    client.rsp.body_fd=-1;
+
+    client.rsp.body="";
+    client.rsp.body_size=0;
+    
+    return;
+}
+
 void Execution::ft_handle_Redirect(Client& client)
 {
     client.rsp.status_code=s_location._returnCode;
@@ -821,12 +870,6 @@ void Execution::ft_handle_Redirect(Client& client)
 /*                  Cgi part :                  */
 /*                                              */
 /* **********************************************/
-
-bool Execution::ft_is_cgi()
-{
-
-    return false;
-}
 
 void Execution::ft_handle_cgi()
 {
