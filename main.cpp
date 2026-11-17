@@ -527,12 +527,14 @@ int main(int ac, char **av)
 
 	try{
         Config  config(av[1]);
-		// ft_core(config);
+		ft_core(config);
 
-        Client client;
-        client.parsed_req =ft_make_fake_request();
-		Execution cgi(client);
-		cgi.ft_handle_resource(client, config);
+        // Client client;
+        // client.parsed_req =ft_make_fake_request();
+		// Execution cgi(client);
+		// cgi.ft_handle_resource(client, config);
+
+        // ft_log("done");
 
 	}
 	catch (const std::exception& e)
