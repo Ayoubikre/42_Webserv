@@ -12,10 +12,14 @@ Execution::Execution(Client& client):
         cgi_exc(false),
         cgi_path("")
 {    
+
+    if(client.rsp.body_fd!=-1)
+        close(client.rsp.body_fd);
+    client.rsp.body_fd=-1;
+
     client.rsp.status_code=status;
     client.rsp.body.clear();
     client.rsp.headers.clear();
-    client.rsp.body_fd=-1;
     client.rsp.body_size=0;
 }
 
@@ -382,7 +386,7 @@ void Execution::ft_handle_G_autoindex(Client& client)
     DIR *t=opendir(full_path.c_str());
     if(!t)
     {
-        if (errno == ENOENT || errno == ENOTDIR)
+        if (errno == ENOENT || errno == ENOTDIR || errno == ELOOP)
             status = 404;
         else if (errno == EACCES || errno == EPERM)
             status = 403;
@@ -447,12 +451,6 @@ void Execution::ft_handle_G_autoindex(Client& client)
 
     return;
 }
-    
-
-std::string Execution::ft_mime_types()
-{
-
-}
 
 void Execution::ft_handle_G_files(Client& client, struct stat& info, int& fd)
 {
@@ -471,11 +469,11 @@ void Execution::ft_handle_G_files(Client& client, struct stat& info, int& fd)
 }
 
 
-void Execution::ft_handle_G_dir(Client& client, struct stat& info, int& fd)
+void Execution::ft_handle_G_dir(Client& client, int& fd)
 {    
-    if(req.path[req.path.size()-1]!='/')    //later
+    if(req.path[req.path.size()-1]!='/')
     {
-        close(fd);
+        close(fd); fd = -1;
         ft_handle_Redirect_2(client);
         return;
     }
@@ -495,7 +493,7 @@ void Execution::ft_handle_G_dir(Client& client, struct stat& info, int& fd)
         {
             if(status != 404)
             {
-                close(fd);
+                close(fd); fd = -1;
                 ft_handle_error(client, status);
                 return;
             }
@@ -510,25 +508,26 @@ void Execution::ft_handle_G_dir(Client& client, struct stat& info, int& fd)
 
                 if(cgi_exc)
                 {
-                    close(fd);
-                    close(fd_2);
+                    close(fd); fd = -1;
+                    close(fd_2); fd_2 = -1;
                     // ft_handle_cgi()
                     return;
                 }
                 else
                 {
-                    close(fd);
+                    close(fd); fd = -1;
                     ft_handle_G_files(client, info_2 ,fd_2);
                     return ;
                 }
             }
             else
             {
-                close(fd_2);
+                close(fd_2); fd_2 = -1;
             }
         }
     }
     
+    close(fd); fd = -1;
     if(s_location._autoindex)
     {
         ft_handle_G_autoindex(client);
@@ -537,7 +536,6 @@ void Execution::ft_handle_G_dir(Client& client, struct stat& info, int& fd)
     {
         ft_handle_error(client, 403);
     }
-    close(fd);
     return;
 }
 
@@ -557,7 +555,7 @@ void Execution::ft_handle_Get(Client& client)
     {
         if(cgi_exc)
         {
-            close(fd);
+            close(fd); fd = -1;
             // ft_handle_cgi(client, info);
         }
         else
@@ -567,11 +565,11 @@ void Execution::ft_handle_Get(Client& client)
     }
     else if(S_ISDIR(info.st_mode))
     {
-        ft_handle_G_dir(client, info, fd);
+        ft_handle_G_dir(client, fd);
     }
     else
     {
-        close(fd);
+        close(fd); fd = -1;
         ft_handle_error(client, 403);
     }
 
@@ -585,155 +583,155 @@ void Execution::ft_handle_Get(Client& client)
 /*                                              */
 /* **********************************************/
 
-void Execution::ft_handle_Post(Client& client)
-{
-    // ft_validate_pathe2(); //valisdt safty of path  of root.
+// void Execution::ft_handle_Post(Client& client)
+// {
+//     // ft_validate_pathe2(); //valisdt safty of path  of root.
 
-    if(cgi_exc)
-    {
-        // ft_handle_cgi()
-        return;
-    }
+//     if(cgi_exc)
+//     {
+//         // ft_handle_cgi()
+//         return;
+//     }
 
-    if(!s_location._uploadEnable)
-    {
-        status=403;
-        ft_handle_error(client);
-        return;
-    }
+//     if(!s_location._uploadEnable)
+//     {
+//         status=403;
+//         ft_handle_error(client);
+//         return;
+//     }
 
-    std::map<std::string, std::string>::iterator itr=req.headers.find("content-type");
-    if(itr!=req.headers.end())
-    {
-        if (itr->second.find("multipart/form-data") == 0)
-        {
-            status=415;
-            ft_handle_error(client);
-            return;
-        }
-    }
+//     std::map<std::string, std::string>::iterator itr=req.headers.find("content-type");
+//     if(itr!=req.headers.end())
+//     {
+//         if (itr->second.find("multipart/form-data") == 0)
+//         {
+//             status=415;
+//             ft_handle_error(client);
+//             return;
+//         }
+//     }
 
-    // do later: filnemae probided  or no in req.path
-    // do later: chek ifparent die do exist withe stat 
+//     // do later: filnemae probided  or no in req.path
+//     // do later: chek ifparent die do exist withe stat 
 
-    int fd=open(full_path.c_str(),O_WRONLY | O_CREAT | O_EXCL, 0644);
-    if(fd==-1)
-    {
-        if (errno == EEXIST)
-            status = 409;
-        else if(errno==ENOENT || errno==ENOTDIR)
-            status = 404;
-        else if (errno == EACCES || errno == EPERM)
-            status = 403;
-        else
-            status = 500;
-        ft_handle_error(client);
-        return ;
-    }
+//     int fd=open(full_path.c_str(),O_WRONLY | O_CREAT | O_EXCL, 0644);
+//     if(fd==-1)
+//     {
+//         if (errno == EEXIST)
+//             status = 409;
+//         else if(errno==ENOENT || errno==ENOTDIR)
+//             status = 404;
+//         else if (errno == EACCES || errno == EPERM)
+//             status = 403;
+//         else
+//             status = 500;
+//         ft_handle_error(client);
+//         return ;
+//     }
 
-    size_t count=0;
-    while(count<req.contentLength)
-    {
-        ssize_t n=write(fd, req.body.data()+count,req.contentLength-count);
-        if(n==-1)
-        {
-            if (errno == EINTR)
-                continue;
-            close(fd);
-            std::remove(full_path.c_str());
-            status=500;
-            ft_handle_error(client);
-            return;
-        }
-        if(n==0)
-        {
-            close(fd);
-            std::remove(full_path.c_str());
-            status=500;
-            ft_handle_error(client);
-            return;
-        }
-        count+=n;
-    }
+//     size_t count=0;
+//     while(count<req.contentLength)
+//     {
+//         ssize_t n=write(fd, req.body.data()+count,req.contentLength-count);
+//         if(n==-1)
+//         {
+//             if (errno == EINTR)
+//                 continue;
+//             close(fd);
+//             std::remove(full_path.c_str());
+//             status=500;
+//             ft_handle_error(client);
+//             return;
+//         }
+//         if(n==0)
+//         {
+//             close(fd);
+//             std::remove(full_path.c_str());
+//             status=500;
+//             ft_handle_error(client);
+//             return;
+//         }
+//         count+=n;
+//     }
 
-    if (close(fd) == -1)
-    {
-        status = 500;
-        ft_handle_error(client);
-        return;
-    }
+//     if (close(fd) == -1)
+//     {
+//         status = 500;
+//         ft_handle_error(client);
+//         return;
+//     }
 
-    client.rsp.status_code=201;
+//     client.rsp.status_code=201;
 
-    if (client.rsp.body_fd != -1)
-        close(client.rsp.body_fd);
-    client.rsp.body_fd=-1;
+//     if (client.rsp.body_fd != -1)
+//         close(client.rsp.body_fd);
+//     client.rsp.body_fd=-1;
 
-    client.rsp.body.clear();
-    client.rsp.body_size=0;
+//     client.rsp.body.clear();
+//     client.rsp.body_size=0;
 
-    client.rsp.headers["Location"] = req.path;
-    client.rsp.headers["Content-Length"] = "0";
-}
+//     client.rsp.headers["Location"] = req.path;
+//     client.rsp.headers["Content-Length"] = "0";
+// }
 
 
-/* **********************************************/
-/*                                              */
-/*           ft_handle_Delete :                 */
-/*                                              */
-/* **********************************************/
+// /* **********************************************/
+// /*                                              */
+// /*           ft_handle_Delete :                 */
+// /*                                              */
+// /* **********************************************/
 
-void Execution::ft_handle_Delete(Client& client)
-{
-    // ft_validate_pathe2(); //valisdt safty of path  of root.
+// void Execution::ft_handle_Delete(Client& client)
+// {
+//     // ft_validate_pathe2(); //valisdt safty of path  of root.
 
-    struct stat info;
+//     struct stat info;
 
-    if(stat(full_path.c_str(), &info)==-1)
-    {
-        if(errno==ENOENT || errno==ENOTDIR)
-            status = 404;
-        else if (errno == EACCES || errno == EPERM)
-            status = 403;
-        else
-            status = 500;
-        ft_handle_error(client);
-        return;
-    }
+//     if(stat(full_path.c_str(), &info)==-1)
+//     {
+//         if(errno==ENOENT || errno==ENOTDIR)
+//             status = 404;
+//         else if (errno == EACCES || errno == EPERM)
+//             status = 403;
+//         else
+//             status = 500;
+//         ft_handle_error(client);
+//         return;
+//     }
     
-    if (!S_ISREG(info.st_mode))
-    {
-        status = 403;
-        ft_handle_error(client);
-        return;
-    }
+//     if (!S_ISREG(info.st_mode))
+//     {
+//         status = 403;
+//         ft_handle_error(client);
+//         return;
+//     }
 
-    if (std::remove(full_path.c_str()) == -1)
-    {
-        if (errno == ENOENT || errno == ENOTDIR)
-            status = 404;
-        else if (errno == EACCES || errno == EPERM)
-            status = 403;
-        else
-            status = 500;
+//     if (std::remove(full_path.c_str()) == -1)
+//     {
+//         if (errno == ENOENT || errno == ENOTDIR)
+//             status = 404;
+//         else if (errno == EACCES || errno == EPERM)
+//             status = 403;
+//         else
+//             status = 500;
 
-        ft_handle_error(client);
-        return;
-    }
+//         ft_handle_error(client);
+//         return;
+//     }
 
-    client.rsp.status_code = 204;
+//     client.rsp.status_code = 204;
 
-    if (client.rsp.body_fd != -1)
-        close(client.rsp.body_fd);
-    client.rsp.body_fd = -1;
+//     if (client.rsp.body_fd != -1)
+//         close(client.rsp.body_fd);
+//     client.rsp.body_fd = -1;
 
-    client.rsp.body.clear();
-    client.rsp.headers.clear();
+//     client.rsp.body.clear();
+//     client.rsp.headers.clear();
     
-    client.rsp.body_size = 0;
+//     client.rsp.body_size = 0;
 
-    return;
-}
+//     return;
+// }
 
 
 /* **********************************************/
@@ -744,27 +742,34 @@ void Execution::ft_handle_Delete(Client& client)
 
 int Execution::ft_error_1(Client& client)
 {
+    int fd = -1;
     struct stat info;
+
+    int tmp_status=status; //bug of status change if custome erroe page path is not woeking
 
     std::map<int, std::string>::iterator itr=s_conf._errorPages.find(status);
 
     if(itr!=s_conf._errorPages.end())
     {
-        if(stat(itr->second.c_str(),&info)==0 && S_ISREG(info.st_mode))
+        if(ft_handle_path(itr->second, 0, info, fd) ==-1)
         {
-            int fd=open(itr->second.c_str(), O_RDONLY);
-            if(fd!=-1)
-            {
-                if(client.rsp.body_fd!=-1)
-                    close(client.rsp.body_fd);
-                client.rsp.body_fd=fd;
-                client.rsp.body.clear();
-                client.rsp.body_size=info.st_size;
-                client.rsp.headers["Content-Length"]=ft_to_string(info.st_size);
-
-                return 1;
-            }
+            status=tmp_status;
+            return 0;
         }
+        status=tmp_status;
+        if(S_ISREG(info.st_mode))
+        {
+            if(client.rsp.body_fd!=-1)
+                close(client.rsp.body_fd);
+            client.rsp.body_fd=fd;
+            fd = -1;
+            client.rsp.body.clear();
+            client.rsp.body_size=info.st_size;
+            client.rsp.headers["Content-Length"]=ft_to_string(info.st_size);
+
+            return 1;
+        }
+        close(fd);fd=-1;
     }
     return 0;
 }
@@ -791,8 +796,10 @@ void Execution::ft_error_2(Client& client)
 
 void Execution::ft_handle_error(Client& client, int s)
 {
+    status=s;
     client.rsp.status_code=s;
 
+    client.rsp.headers.clear();
     client.rsp.headers["Content-Type"] = "text/html";
     if(status==405)
     {
@@ -813,7 +820,9 @@ void Execution::ft_handle_error(Client& client, int s)
 
 void Execution::ft_handle_error_2(Client& client, int s)
 {
+    status=s;
     client.rsp.status_code=s;
+    client.rsp.headers.clear();
     client.rsp.headers["Content-Type"] = "text/html";
 
     ft_error_2(client);
@@ -828,11 +837,16 @@ void Execution::ft_handle_error_2(Client& client, int s)
 
 void Execution::ft_handle_Redirect_2(Client& client)
 {
-    std::string new_target=req;
-    req.path+="?";
-    client.rsp.headers["Location"] = req.path+req.queryString;
+    std::string new_target = req.path+"/"; // later : url encoding
+
+    if(!req.queryString.empty())
+    {
+        new_target += "?" ;
+        new_target += req.queryString;
+    }
+
+    client.rsp.headers["Location"] = new_target;
     client.rsp.headers["Content-Length"]="0";
-    
     
     client.rsp.status_code=301;
 
@@ -912,4 +926,41 @@ std::string	Execution::ft_to_lower(const std::string& str) const{
             result[i] = result[i] + ('a' - 'A');
     }
 	return result;
+}
+
+std::string Execution::ft_mime_types()
+{
+    std::vector<std::string> tmp_1=ft_split(full_path,'/');
+    std::vector<std::string> tmp_2=ft_split(tmp_1.back(), '.');
+    
+    if(tmp_2.size()<2)
+        return "application/octet-stream";
+
+    std::string ext=ft_to_lower(tmp_2.back());
+    // std::string ext=ft_to_lower(tmp_2[tmp_2.size()-1]);
+
+    if (ext == "html" || ext == "htm")
+        return "text/html";
+    else if (ext == "css")
+        return "text/css";
+    else if (ext == "js")
+        return "text/javascript";
+    else if (ext == "txt")
+        return "text/plain";
+    else if (ext == "json")
+        return "application/json";
+    else if (ext == "png")
+        return "image/png";
+    else if (ext == "jpg" || ext == "jpeg")
+        return "image/jpeg";
+    else if (ext == "gif")
+        return "image/gif";
+    else if (ext == "pdf")
+        return "application/pdf";
+    else if (ext == "mp4")
+        return "video/mp4";
+    else if (ext == "mp3")
+        return "audio/mpeg";
+
+    return "application/octet-stream";
 }

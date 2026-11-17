@@ -51,7 +51,7 @@ class Execution
     private:
             //  Get :
         void ft_handle_Get(Client& client);
-        void ft_handle_G_dir(Client& client, struct stat& info, int& fd);
+        void ft_handle_G_dir(Client& client, int& fd);
         void ft_handle_G_autoindex(Client& client);
         void ft_handle_G_files(Client& client, struct stat& info, int& fd);
         std::string ft_mime_types();
@@ -103,3 +103,10 @@ std::string ft_to_string(T value)
     ss << value;
     return ss.str();
 }
+
+// later : remove .back()
+// later : ft_resolve_full_path()
+// later : encodeing space -> %20 ,ft_handle_G_autoindex()
+// later : url encoding , ft_handle_Redirect_2()
+// later : 
+
