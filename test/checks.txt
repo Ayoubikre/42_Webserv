@@ -32,6 +32,19 @@ Dev 2 must guarantee:
 12.8 Important bug — Location header
 
 
+-------------------------------
+
+    // delet out shloue be befor i think ?
+    
+    if (!S_ISREG(info.st_mode) && !S_ISDIR(info.st_mode))
+    {
+        status=403;
+        return -1;
+    }
+    
+    if(f==2) //delet case , we dont care about last file permision
+        return 0;
+
 
 -------------------------------
 
