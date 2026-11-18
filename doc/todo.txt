@@ -1,5 +1,6 @@
 1. TODO — Remaining tasks before final submission
 Excluding the actual CGI implementation for now.
+
 Configuration and architecture
 - [ ] Confirm root-style vs alias-style path resolution.
 - [ ] Confirm _uploadStore mapping convention.
@@ -13,6 +14,7 @@ Configuration and architecture
 - [ ] Resolve index selection bypassing more-specific locations.
 - [ ] Prevent CGI source disclosure through index selection.
 - [ ] Prevent overlapping upload and CGI execution directories.
+
 URL encoding and HTML escaping
 - [ ] Implement ft_url_encode().
 - [ ] Implement ft_html_escape().
@@ -27,6 +29,7 @@ URL encoding and HTML escaping
 - [ ] Handle encoded trailing-slash redirection.
 - [ ] Prevent HTTP header injection.
 - [ ] Confirm query string preservation.
+
 Security and filesystem
 - [ ] Final review of symbolic link handling.
 - [ ] Review hard link limitations.
@@ -37,6 +40,7 @@ Security and filesystem
 - [ ] Review request body copying and memory consumption.
 - [ ] Implement FD close-on-exec policy before CGI.
 - [ ] Prevent unintended CGI source serving through static locations.
+
 Minor corrections and improvements
 - [ ] Move autoindex ELOOP error mapping from 404 to 403.
 - [ ] Review ENAMETOOLONG error mapping.
@@ -48,6 +52,7 @@ Minor corrections and improvements
 - [ ] Improve autoindex HTML and CSS.
 - [ ] Expand MIME types if needed.
 - [ ] Clean unnecessary comments and debug output.
+
 Integration with Dev 1 and Dev 2
 - [ ] Confirm response FD initialization and ownership.
 - [ ] Confirm FD cleanup on client disconnection.
@@ -62,6 +67,7 @@ Integration with Dev 1 and Dev 2
 - [ ] Confirm handling of files changing size during transmission.
 - [ ] Confirm response header serialization and validation.
 - [ ] Confirm CGI integration with the single poll loop.
+
 Final testing
 - [ ] Complete CGI implementation.
 - [ ] Test all CGI edge cases.

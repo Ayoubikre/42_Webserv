@@ -10,8 +10,7 @@
 Execution::Execution(Client& client):
         status(0),
         req(client.parsed_req),
-        cgi_exc(false),
-        cgi_path("")
+        cgi_exc(false)
 {    
 
     if(client.rsp.body_fd!=-1)
@@ -507,7 +506,13 @@ void Execution::ft_handle_G_dir(Client& client, int& fd)
                 {
                     close(fd); fd = -1;
                     close(fd_2); fd_2 = -1;
-                    ft_handle_cgi();
+
+                    cgi_req_path=req.path;
+                    if(cgi_req_path[cgi_req_path.size()-1]!='/')
+                        cgi_req_path+="/";
+                    cgi_req_path+= s_location._index;
+
+                    ft_handle_cgi(client);
                     return;
                 }
                 else
@@ -553,7 +558,9 @@ void Execution::ft_handle_Get(Client& client)
         if(cgi_exc)
         {
             close(fd); fd = -1;
-            ft_handle_cgi();
+            cgi_req_path=req.path;
+            ft_handle_cgi(client);
+            return;
         }
         else
         {
@@ -599,7 +606,8 @@ void Execution::ft_handle_Post(Client& client)
             return;
         }
         close(fd); fd=-1;
-        ft_handle_cgi();
+        cgi_req_path=req.path;
+        ft_handle_cgi(client);
         return;
     }
 

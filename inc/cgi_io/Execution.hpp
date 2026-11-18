@@ -44,11 +44,27 @@ class Execution
 
         std::string full_path;
 
+    private:
         bool cgi_exc;
         std::string cgi_path;
 
+        std::string cgi_req_path;
+        std::string cgi_req_dir;
+        std::string cgi_req_file;
+        std::vector<std::string> cgi_env_1;
+        
 
     private:
+            // init :
+        int ft_select_server(Config& conf);
+        int ft_validate_path();
+        int ft_select_location();
+        int ft_validate_methods();
+        void ft_init_cgi_var();
+        void ft_resolve_full_path_1();
+        std::string ft_resolve_full_path_2();
+        int ft_handle_path(std::string t, int f, struct stat &info,int &fd);
+
             //  Get :
         void ft_handle_Get(Client& client);
         void ft_handle_G_dir(Client& client, int& fd);
@@ -66,10 +82,6 @@ class Execution
         void ft_handle_Redirect(Client& client);
         void ft_handle_Redirect_2(Client& client);
 
-            //  Cgi :
-        bool ft_is_cgi();
-        void ft_handle_cgi();
-
             //  Errors :
         int ft_error_1(Client& client);
         void ft_error_2(Client& client);
@@ -81,17 +93,12 @@ class Execution
         std::string ft_to_lower(const std::string& str) const;
         std::string ft_trim(const std::string& str);
 
-
-            // init :
-        int ft_select_server(Config& conf);
-        int ft_validate_path();
-        int ft_select_location();
-        int ft_validate_methods();
-        void ft_init_cgi_var();
-        void ft_resolve_full_path_1();
-        std::string ft_resolve_full_path_2();
-        int ft_handle_path(std::string t, int f, struct stat &info,int &fd);
-
+            //  Cgi :
+        bool ft_is_cgi();
+        void ft_handle_cgi(Client& client);
+        int ft_cgi_init();
+        int ft_cgi_handle_path();
+        int ft_cgi_build_env();
 
     public:
         Execution(Client& client);
@@ -111,3 +118,15 @@ std::string ft_to_string(T value)
 // later : encodeing space -> %20 ,ft_handle_G_autoindex()
 // later : url encoding , ft_handle_Redirect_2()
 
+
+
+
+// Validated CGI script
+// │
+// ├── 1. Extract effective script URI       ← START HERE
+// ├── 2. Extract physical script directory
+// ├── 3. Extract script filename
+// ├── 4. Prepare interpreter path
+// ├── 5. Prepare environment variables
+// ├── 6. Build envp array
+// └── 7. Build argv array
