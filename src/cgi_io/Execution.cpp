@@ -1,5 +1,6 @@
 #include "../../inc/main.hpp"
 
+
 /* **********************************************/
 /*                                              */
 /*               Constructor :                  */
@@ -506,7 +507,7 @@ void Execution::ft_handle_G_dir(Client& client, int& fd)
                 {
                     close(fd); fd = -1;
                     close(fd_2); fd_2 = -1;
-                    // ft_handle_cgi()
+                    ft_handle_cgi();
                     return;
                 }
                 else
@@ -552,7 +553,7 @@ void Execution::ft_handle_Get(Client& client)
         if(cgi_exc)
         {
             close(fd); fd = -1;
-            // ft_handle_cgi(client, info);
+            ft_handle_cgi();
         }
         else
         {
@@ -888,23 +889,6 @@ void Execution::ft_handle_Redirect(Client& client)
     
     return;
 }
-
-
-
-/* **********************************************/
-/*                                              */
-/*                  Cgi part :                  */
-/*                                              */
-/* **********************************************/
-
-void Execution::ft_handle_cgi()
-{
-
-
-
-    return;
-}
-
 
 /* **********************************************/
 /*                                              */

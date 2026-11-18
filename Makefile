@@ -1,12 +1,13 @@
 CC = c++
 
-CFLAGS = -Wall -Werror -Wextra -std=c++98
-# CFLAGS =  -std=c++98
+# CFLAGS = -Wall -Werror -Wextra -std=c++98
+CFLAGS =  -std=c++98
 
 SRC = main.cpp\
 		src/http/config.cpp\
 		src/http/configParser.cpp\
-		src/cgi_io/Execution.cpp
+		src/cgi_io/Execution.cpp\
+		inc/cgi_io/cgi.cpp\
 
 OBJ = $(SRC:.cpp=.o)
 
