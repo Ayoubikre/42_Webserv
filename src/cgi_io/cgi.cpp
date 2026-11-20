@@ -1,4 +1,26 @@
 #include "../../inc/main.hpp"
+#include <algorithm>
+
+/* **********************************************/
+/*                                              */
+/*                  helpers :                   */
+/*                                              */
+/* **********************************************/
+
+
+static std::string	ft_to_upper(const std::string& str){
+	std::string	result;
+
+	result = str;
+    for (size_t i = 0; i < result.size(); i++)
+    {
+        if (result[i] == '-')
+            result[i] = '_';
+        else if (result[i] >= 'a' && result[i] <= 'z')
+            result[i] = result[i] - ('a' - 'A');
+    }
+	return "HTTP_"+result;
+}
 
 
 /* **********************************************/
@@ -50,39 +72,124 @@ int Execution::ft_cgi_handle_path()
 int Execution::ft_cgi_build_env()
 {
     cgi_env_1.clear();
+
     cgi_env_1.push_back("GATEWAY_INTERFACE=CGI/1.1");
-    cgi_env_1.push_back("REQUEST_METHOD="+req.method);
-    cgi_env_1.push_back("QUERY_STRING="+req.queryString);
-    
-    std::map<std::string, std::string>::iterator it = req.headers.find("content-type");
+    cgi_env_1.push_back("REQUEST_METHOD=" + req.method);
+    cgi_env_1.push_back("QUERY_STRING=" + req.queryString);
+    cgi_env_1.push_back("SCRIPT_NAME=" + cgi_req_path);
+
+    std::map<std::string, std::string>::iterator it;
+
+    it = req.headers.find("content-type");
     if(it != req.headers.end())
-        cgi_env_1.push_back("CONTENT_TYPE=" + it->second);    cgi_env_1.push_back("SCRIPT_NAME="+cgi_req_path);
+        cgi_env_1.push_back("CONTENT_TYPE=" + it->second);
 
     if(!req.body.empty() ||
         req.headers.find("content-length") != req.headers.end() ||
         req.headers.find("transfer-encoding") != req.headers.end())
     {
-        cgi_env_1.push_back("CONTENT_LENGTH=" + ft_to_string(req.body.size()));
+        cgi_env_1.push_back("CONTENT_LENGTH=" +
+            ft_to_string(req.body.size()));
     }
 
-    cgi_env_1.push_back("SERVER_NAME="+req.host);
-    cgi_env_1.push_back("SERVER_PORT="+ft_to_string(req.localPort));
-    cgi_env_1.push_back("SERVER_PROTOCOL="+req.version);
+    cgi_env_1.push_back("SERVER_NAME=" + req.host);
+    cgi_env_1.push_back("SERVER_PORT=" + ft_to_string(req.localPort));
+    cgi_env_1.push_back("SERVER_PROTOCOL=" + req.version);
     cgi_env_1.push_back("SERVER_SOFTWARE=webserv/1.0");
-    cgi_env_1.push_back("REQUEST_URI="+req.target);
+    cgi_env_1.push_back("REQUEST_URI=" + req.target);
     cgi_env_1.push_back("PATH_INFO=");
     cgi_env_1.push_back("PATH=/usr/bin:/bin");
 
-    // cgi_env_1.push_back("REMOTE_ADDR="+); we need ip addrese from dev1 accepet() function.
+    // TODO: REMOTE_ADDR (waiting for Dev 1)
+
+
+    const char* headers_to_skip[] = {
+        "content-length",
+        "content-type",
+        "transfer-encoding",
+        "connection",
+        "keep-alive",
+        "upgrade",
+        "te",
+        "trailer",
+        "proxy",
+        "proxy-connection",
+        "authorization",
+        "proxy-authorization"
+    };
+
+    std::vector<std::string> skip(
+        headers_to_skip,
+        headers_to_skip +
+        sizeof(headers_to_skip) / sizeof(headers_to_skip[0])
+    );
+
+
+    it = req.headers.find("connection");
+
+    if(it != req.headers.end())
+    {
+        std::vector<std::string> tmp = ft_split(it->second, ',');
+
+        for(size_t i = 0; i < tmp.size(); i++)
+        {
+            std::string name = ft_to_lower(ft_trim(tmp[i]));
+
+            if(!name.empty())
+                skip.push_back(name);
+        }
+    }
+
+
+    std::map<std::string, std::string>::iterator itr;
+    std::vector<std::string> used_names;
+
+    itr = req.headers.begin();
+
+    while(itr != req.headers.end())
+    {
+        if(std::find(skip.begin(), skip.end(), itr->first) != skip.end())
+        {
+            itr++;
+            continue;
+        }
+
+        std::string name = ft_to_upper(itr->first);
+
+        if(name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+            != std::string::npos || name == "HTTP_PROXY")
+        {
+            itr++;
+            continue;
+        }
+
+        if(std::find(used_names.begin(), used_names.end(), name)
+            != used_names.end())
+        {
+            itr++;
+            continue;
+        }
+
+        used_names.push_back(name);
+        cgi_env_1.push_back(name + "=" + itr->second);
+
+        itr++;
+    }
+
+    for(size_t i = 0; i < cgi_env_1.size(); i++)
+    {
+        if(cgi_env_1[i].find('\0') != std::string::npos)
+        {
+            status = 500;
+            return -1;
+        }
+    }
 
     return 0;
 }
 
 
-// int Execution::ft_cgi_handle_path()
-// {
-    
-// }
+
 
 void Execution::ft_handle_cgi(Client& client)
 {
@@ -100,7 +207,7 @@ void Execution::ft_handle_cgi(Client& client)
 
     if(ft_cgi_build_env()==-1)
     {
-        ft_handle_error(client, 500);
+        ft_handle_error(client, status);
         return;
     }
 

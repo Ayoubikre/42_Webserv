@@ -52,6 +52,7 @@ class Execution
         std::string cgi_req_dir;
         std::string cgi_req_file;
         std::vector<std::string> cgi_env_1;
+        std::vector<char*> cgi_env_2;
         
 
     private:
