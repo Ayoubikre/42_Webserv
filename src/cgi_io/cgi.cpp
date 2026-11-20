@@ -185,10 +185,48 @@ int Execution::ft_cgi_build_env()
         }
     }
 
+    cgi_env_2.clear();
+    for(size_t i = 0; i < cgi_env_1.size(); i++)
+    {
+        cgi_env_2.push_back(const_cast<char*>(cgi_env_1[i].c_str()));
+    }
+    cgi_env_2.push_back(NULL);
+
     return 0;
 }
 
 
+int Execution::ft_cgi_build_argv()
+{
+    argv_env_1.clear();
+    argv_env_1.push_back(cgi_path);
+    argv_env_1.push_back("./"+cgi_req_file);
+
+    argv_env_2.clear();
+    for(size_t i = 0; i < argv_env_1.size(); i++)
+    {
+        argv_env_2.push_back(const_cast<char*>(argv_env_1[i].c_str()));
+    }
+    cgi_env_2.push_back(NULL);
+
+    return 0;
+}
+
+int Execution::ft_cgi_build_pipes()
+{
+    if(pipe(p_in)==-1 )
+    {
+        return -1;
+    }
+    if(pipe(p_out)==-1 )
+    {
+        close(p_in[0]);
+        close(p_in[1]);
+        return -1;
+    }
+
+    return 0;
+}
 
 
 void Execution::ft_handle_cgi(Client& client)
@@ -209,6 +247,37 @@ void Execution::ft_handle_cgi(Client& client)
     {
         ft_handle_error(client, status);
         return;
+    }
+
+    if(ft_cgi_build_argv()==-1)
+    {
+        ft_handle_error(client, status);
+        return;
+    }
+
+    if(ft_cgi_build_pipes()==-1)
+    {
+        ft_handle_error(client, status);
+        return;
+    }
+
+
+
+
+
+    fork_fd=fork();
+    
+    if(fork_fd==-1)
+    {
+
+    }
+    else if(fork_fd==0)
+    {
+
+    }
+    else
+    {
+
     }
 
 

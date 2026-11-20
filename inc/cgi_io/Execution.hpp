@@ -51,9 +51,17 @@ class Execution
         std::string cgi_req_path;
         std::string cgi_req_dir;
         std::string cgi_req_file;
+
         std::vector<std::string> cgi_env_1;
         std::vector<char*> cgi_env_2;
+
+        std::vector<std::string> argv_env_1;
+        std::vector<char*> argv_env_2;
         
+        int p_in[2];
+        int p_out[2];
+
+        int fork_fd;
 
     private:
             // init :
@@ -100,6 +108,8 @@ class Execution
         int ft_cgi_init();
         int ft_cgi_handle_path();
         int ft_cgi_build_env();
+        int ft_cgi_build_argv();
+        int ft_cgi_build_pipes();
 
     public:
         Execution(Client& client);
@@ -131,3 +141,37 @@ std::string ft_to_string(T value)
 // ├── 5. Prepare environment variables
 // ├── 6. Build envp array
 // └── 7. Build argv array
+
+
+
+// ft_handle_cgi()
+// │
+// ├── ft_cgi_init()             ✅
+// ├── ft_cgi_handle_path()      ✅
+// ├── ft_cgi_build_env()        ✅
+// ├── ft_cgi_build_argv()       ✅ (fix NULL)
+// │
+// ├── Create stdin pipe        ← NEXT
+// │   └── pipe(cgi_pipe_in)
+// │
+// ├── Create stdout pipe
+// │   └── pipe(cgi_pipe_out)
+// │
+// ├── Configure parent pipe FDs for nonblocking I/O
+// │
+// ├── fork()
+// │   │
+// │   ├── -1: Error
+// │   │
+// │   ├── 0: Child
+// │   │   ├── close unused pipe ends
+// │   │   ├── dup2() stdin
+// │   │   ├── dup2() stdout
+// │   │   ├── close original pipe FDs
+// │   │   ├── chdir(cgi_req_dir)
+// │   │   └── execve()
+// │   │
+// │   └── >0: Parent
+// │       ├── close unused pipe ends
+// │       ├── store PID and pipe FDs
+// │       └── integrate with Dev 1's poll loop
