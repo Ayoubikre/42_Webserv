@@ -25,7 +25,71 @@ static std::string	ft_to_upper(const std::string& str){
 
 /* **********************************************/
 /*                                              */
-/*                  Cgi part :                  */
+/*                  Cgi main :                  */
+/*                                              */
+/* **********************************************/
+
+
+void Execution::ft_handle_cgi(Client& client)
+{
+    if(ft_cgi_init()==-1)
+    {
+        ft_handle_error(client, 500);
+        return;
+    }
+
+    if(ft_cgi_handle_path()==-1)
+    {
+        ft_handle_error(client, 500);
+        return;
+    }
+
+    if(ft_cgi_build_env()==-1)
+    {
+        ft_handle_error(client, 500);
+        return;
+    }
+
+    {
+        ft_cgi_build_argv();
+    }
+
+    if(ft_cgi_build_pipes()==-1)
+    {
+        ft_handle_error(client, 500);
+        return;
+    }
+
+
+    fork_fd=fork();
+    
+    if(fork_fd==-1)
+    {
+        close(p_in[0]);
+        close(p_in[1]);
+        close(p_out[0]);
+        close(p_out[1]);
+        ft_handle_error(client, 500);
+        return ;
+    }
+    else if(fork_fd==0)
+    {
+        ft_cgi_child();
+    }
+
+    if(ft_cgi_parent(client)==-1)
+    {
+        ft_handle_error(client, status);
+        return;
+    }
+
+    return;
+}
+
+
+/* **********************************************/
+/*                                              */
+/*                  Cgi init :                  */
 /*                                              */
 /* **********************************************/
 
@@ -179,10 +243,7 @@ int Execution::ft_cgi_build_env()
     for(size_t i = 0; i < cgi_env_1.size(); i++)
     {
         if(cgi_env_1[i].find('\0') != std::string::npos)
-        {
-            status = 500;
             return -1;
-        }
     }
 
     cgi_env_2.clear();
@@ -207,10 +268,11 @@ int Execution::ft_cgi_build_argv()
     {
         argv_env_2.push_back(const_cast<char*>(argv_env_1[i].c_str()));
     }
-    cgi_env_2.push_back(NULL);
+    argv_env_2.push_back(NULL);
 
     return 0;
 }
+
 
 int Execution::ft_cgi_build_pipes()
 {
@@ -229,58 +291,41 @@ int Execution::ft_cgi_build_pipes()
 }
 
 
-void Execution::ft_handle_cgi(Client& client)
+/* **********************************************/
+/*                                              */
+/*               Child process :                */
+/*                                              */
+/* **********************************************/
+
+
+void Execution::ft_cgi_child()
 {
-    if(ft_cgi_init()==-1)
+    close(p_in[1]);
+    close(p_out[0]);
+
+    if(dup2(p_in[0],STDIN_FILENO)==-1)
     {
-        ft_handle_error(client, 500);
-        return;
+        close(p_in[0]);
+        close(p_out[1]);
+        std::exit(127);
     }
 
-    if(ft_cgi_handle_path()==-1)
+    if(dup2(p_out[1],STDOUT_FILENO)==-1)
     {
-        ft_handle_error(client, 500);
-        return;
+        close(p_in[0]);
+        close(p_out[1]);
+        std::exit(127);
     }
 
-    if(ft_cgi_build_env()==-1)
-    {
-        ft_handle_error(client, status);
-        return;
-    }
+    if(p_in[0] != STDIN_FILENO)
+        close(p_in[0]);
 
-    if(ft_cgi_build_argv()==-1)
-    {
-        ft_handle_error(client, status);
-        return;
-    }
+    if(p_out[1] != STDOUT_FILENO)
+        close(p_out[1]);
 
-    if(ft_cgi_build_pipes()==-1)
-    {
-        ft_handle_error(client, status);
-        return;
-    }
+    if(chdir(cgi_req_dir.c_str())==-1)
+        std::exit(127);
 
-
-
-
-
-    fork_fd=fork();
-    
-    if(fork_fd==-1)
-    {
-
-    }
-    else if(fork_fd==0)
-    {
-
-    }
-    else
-    {
-
-    }
-
-
-
-    return;
+    execve(cgi_path.c_str(), &argv_env_2[0], &cgi_env_2[0]);
+    std::exit(126);
 }

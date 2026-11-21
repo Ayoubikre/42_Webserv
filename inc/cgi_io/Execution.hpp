@@ -110,6 +110,11 @@ class Execution
         int ft_cgi_build_env();
         int ft_cgi_build_argv();
         int ft_cgi_build_pipes();
+        void ft_cgi_child();
+        int ft_cgi_parent(Client& client);
+
+
+
 
     public:
         Execution(Client& client);
