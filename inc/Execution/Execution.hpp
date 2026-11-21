@@ -1,39 +1,12 @@
 #pragma once
 
-
-#include <sys/stat.h>
-#include <iostream>
-#include <vector>
-#include <map>
-#include <cstring>
-#include <cstdlib>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <fcntl.h>
-#include <sstream>
-#include <fstream>
-#include <cerrno>
-#include <cctype>
-#include <cstdio>
-#include <stdexcept>
-#include <sys/types.h>
-#include <dirent.h>
-
-#include "../http/HttpRequest.hpp"
-#include "../http/config.hpp"
-#include "../http/client.hpp"
-#include "../http/HttpResponse.hpp"
-
-
-#define ft_log_(x) std::cout << x
-#define ft_log(x) std::cout << x << std::endl
-#define ft_log_r(x) std::cerr << x << std::endl
-
+#include "../main.hpp"
+#include "../core/server.hpp"
 
 class Execution
 {
+    friend int connection_handler(Config &cfg);
+
     private:
         int status;
 

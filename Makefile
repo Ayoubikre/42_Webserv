@@ -1,20 +1,25 @@
 CC = c++
 
-# CFLAGS = -Wall -Werror -Wextra -std=c++98
-CFLAGS =  -std=c++98
+CFLAGS = -Wall -Werror -Wextra -std=c++98
+# CFLAGS =  -std=c++98
 
-SRC = main.cpp\
+SRC = 	src/core/server.cpp\
 		src/http/config.cpp\
 		src/http/configParser.cpp\
-		src/cgi_io/Execution.cpp\
-		inc/cgi_io/cgi.cpp\
+		src/http/http.cpp\
+		src/http/http_helper.cpp\
+		src/http/response.cpp\
+		src/Execution/Exec_Rsp.cpp\
+		src/Execution/Exec_Cgi.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
-HEAD = inc/main.hpp\
+HEAD = 	inc/core/server.hpp\
 		inc/http/config.hpp\
 		inc/http/configParser.hpp\
-		inc/cgi_io/Execution.hpp
+		inc/http/http.hpp\
+		inc/http/response.hpp\
+		inc/Execution/Execution.hpp
 
 NAME = sr
 

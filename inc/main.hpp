@@ -13,19 +13,22 @@
 #include <cerrno>
 #include <cctype>
 #include <cstdio>
-
-#include "./http/config.hpp"
-#include "./http/client.hpp"
-#include "./cgi_io/Execution.hpp"
-
-#define PORT 8080
-#define BACKLOG 10
-#define READ_BUFFER_SIZE 4096
-#define MAX_REQUEST_SIZE (25 * 1024 * 1024)
+#include <set>
+#include <stdexcept>
+#include <limits>
+#include <exception>
+#include <sys/poll.h>
+#include <sys/select.h>
+#include <arpa/inet.h>
+#include <utility>
+#include <cstddef>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <dirent.h>
+#include <bits/types/struct_timeval.h>
+#include <sys/time.h>
+#include <algorithm>
 
 #define ft_log_(x) std::cout << x
 #define ft_log(x) std::cout << x << std::endl
 #define ft_log_r(x) std::cerr << x << std::endl
-
-
-int main(int ac, char **av);

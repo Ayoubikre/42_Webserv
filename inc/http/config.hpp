@@ -1,8 +1,6 @@
 #pragma once
 
-#include <string>
-#include <vector>
-#include <map>
+#include "../main.hpp"
 
 class LocationConfig
 {
@@ -112,4 +110,3 @@ class Config
 		void		addServer(const ServerConfig& server);
 		void		validate();
 };
-

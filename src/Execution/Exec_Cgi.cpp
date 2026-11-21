@@ -1,5 +1,5 @@
-#include "../../inc/main.hpp"
-#include <algorithm>
+#include "../../inc/Execution/Execution.hpp"
+
 
 /* **********************************************/
 /*                                              */
@@ -23,6 +23,7 @@ static std::string	ft_to_upper(const std::string& str){
 }
 
 
+
 /* **********************************************/
 /*                                              */
 /*                  Cgi main :                  */
@@ -32,6 +33,9 @@ static std::string	ft_to_upper(const std::string& str){
 
 void Execution::ft_handle_cgi(Client& client)
 {
+    if(client.status == WAIT)
+        return;
+
     if(ft_cgi_init()==-1)
     {
         ft_handle_error(client, 500);
@@ -77,11 +81,14 @@ void Execution::ft_handle_cgi(Client& client)
         ft_cgi_child();
     }
 
-    if(ft_cgi_parent(client)==-1)
-    {
-        ft_handle_error(client, status);
-        return;
-    }
+    close(p_in[0]);
+    close(p_out[1]);
+
+    client.cgi_rsp.stdin_write_fd=p_in[1];
+    client.cgi_rsp.stdout_read_fd=p_out[0];
+    client.cgi_rsp.pid=fork_fd;
+
+    client.status = WAIT;
 
     return;
 }
@@ -290,13 +297,11 @@ int Execution::ft_cgi_build_pipes()
     return 0;
 }
 
-
 /* **********************************************/
 /*                                              */
 /*               Child process :                */
 /*                                              */
 /* **********************************************/
-
 
 void Execution::ft_cgi_child()
 {
