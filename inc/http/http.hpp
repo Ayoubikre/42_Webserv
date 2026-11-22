@@ -21,6 +21,8 @@ struct HttpRequest
 
 class HttpParser
 {
+	friend class Execution;
+
 	public:
 		enum State
 		{

@@ -85,6 +85,7 @@ class Execution
         int ft_cgi_build_pipes();
         void ft_cgi_child();
         int ft_cgi_parent(Client& client);
+        void ft_cgi_finish(Client& client);
 
 
 
@@ -153,3 +154,9 @@ std::string ft_to_string(T value)
 // │       ├── close unused pipe ends
 // │       ├── store PID and pipe FDs
 // │       └── integrate with Dev 1's poll loop
+
+// Status: 201 Created\r\n
+// Content-Type: text/plain\r\n
+// X-Test: hello\r\n
+// \r\n
+// Hello from CGI!

@@ -22,7 +22,18 @@ static std::string	ft_to_upper(const std::string& str){
 	return "HTTP_"+result;
 }
 
+int	ft_strtoi(const std::string& value){
+	std::stringstream	s;
+	int					nm;
+	char				extra;
 
+	s << value;
+	if (!(s >> nm))
+        return -1;
+    if (s >> extra)
+        return -1;
+	return nm;
+}
 
 /* **********************************************/
 /*                                              */
@@ -102,18 +113,18 @@ void Execution::ft_handle_cgi(Client& client)
 
 int Execution::ft_cgi_init()
 {
-    std::vector<std::string> tmp_1=ft_split(full_path,'/');
+    std::vector<std::string> tmp_head=ft_split(full_path,'/');
     
     cgi_req_dir.clear();
     cgi_req_file.clear();
 
-    for(size_t i=0; i<tmp_1.size();i++)
+    for(size_t i=0; i<tmp_head.size();i++)
     {
-        if(i==tmp_1.size()-1)
-            cgi_req_file=tmp_1[i];
+        if(i==tmp_head.size()-1)
+            cgi_req_file=tmp_head[i];
         else
         {
-            cgi_req_dir+=tmp_1[i];
+            cgi_req_dir+=tmp_head[i];
             cgi_req_dir+="/";
         }
     }
@@ -333,4 +344,131 @@ void Execution::ft_cgi_child()
 
     execve(cgi_path.c_str(), &argv_env_2[0], &cgi_env_2[0]);
     std::exit(126);
+}
+
+
+/* **********************************************/
+/*                                              */
+/*               Pars output :                  */
+/*                                              */
+/* **********************************************/
+
+std::vector<std::string> ft_split_2(const std::string& str, const std::string& del){
+	std::vector<std::string>	res;
+	size_t						start;
+	size_t						pos;
+
+	if (del.empty()){
+		res.push_back(str);
+		return res;
+	}
+	start = 0;
+	while (true){
+		pos = str.find(del, start);
+		if (pos == std::string::npos){
+			res.push_back(str.substr(start));
+			break;
+		}
+		res.push_back(str.substr(start, pos - start));
+		start = pos + del.length();
+	}
+	return res;
+}
+
+void Execution::ft_cgi_finish(Client& client)
+{
+    if(client.cgi_rsp.stdout_eof==false || client.cgi_rsp.child_reaped==false)
+        return;
+
+    if(client.cgi_rsp.child_exit_status != 0 || client.cgi_rsp.raw_output.empty())
+    {
+        ft_handle_error(client, 502);
+        return;
+    }
+
+    
+    std::string tmp_heads;
+    std::string tmp_body;
+    std::string tmp_del;
+
+    size_t ps;
+
+    tmp_del="\r\n";
+    ps=client.cgi_rsp.raw_output.find("\r\n\r\n");
+    if (ps == std::string::npos)
+    {
+        tmp_del="\n";
+        ps=client.cgi_rsp.raw_output.find("\n\n");
+        if (ps == std::string::npos)
+        {   
+            ft_handle_error(client, 502);
+            return;
+        }
+    }
+    tmp_heads=client.cgi_rsp.raw_output.substr(0,ps);
+    tmp_body=client.cgi_rsp.raw_output.substr(ps+tmp_del.size()*2);
+
+
+    client.rsp.status_code = 200;
+
+    std::vector<std::string> tmp_1=ft_split_2(tmp_heads, tmp_del);
+    for(size_t i=0; i<tmp_1.size();i++)
+    {
+        ps=tmp_1[i].find(":");
+        if (ps == std::string::npos)
+        {   
+            ft_handle_error(client, 502);
+            return;
+        }
+
+        std::string tmp_2_key=tmp_1[i].substr(0,ps);
+        std::string tmp_3_val=tmp_1[i].substr(ps+1);
+
+        HttpParser lol;
+        if(!lol.valid_header_name(tmp_2_key) || 
+            !lol.valid_header_value(tmp_3_val))
+        {   
+            ft_handle_error(client, 502);
+            return;
+        }
+
+        std::string key=ft_to_lower(tmp_2_key);
+        if(key=="status")
+        {
+            tmp_3_val = ft_trim(tmp_3_val);
+
+            if (tmp_3_val.size() < 3 ||
+                tmp_3_val.find_first_not_of("0123456789", 0, 3) != std::string::npos ||
+                (tmp_3_val.size() > 3 && tmp_3_val[3] != ' '))
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+
+            int code = ft_strtoi(tmp_3_val.substr(0, 3));
+            if (code < 100 || code > 599)
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+            client.rsp.status_code = code;
+        }
+        else if( key == "content-length" || key == "transfer-encoding" || key == "connection" || key == "keep-alive" || key == "te" || key == "trailer" || key == "upgrade" || key == "proxy-connection"
+        ) 
+        {
+            continue;
+        }
+        else
+        {
+            client.rsp.headers[key]=tmp_3_val;
+        }
+    }
+    
+    if (client.rsp.body_fd != -1)
+        close(client.rsp.body_fd);
+    client.rsp.body_fd = -1;
+
+    client.rsp.body.clear();    
+    client.rsp.body=tmp_body;
+    client.rsp.body_size=tmp_body.size();
 }
