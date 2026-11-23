@@ -32,8 +32,22 @@ int	ft_strtoi(const std::string& value){
         return -1;
     if (s >> extra)
         return -1;
-	return nm;
+	
+    return nm;
 }
+
+std::string ft_trim_2(const std::string& str)
+{
+    size_t first = str.find_first_not_of(" \t");
+
+    if (first == std::string::npos)
+        return "";
+
+    size_t last = str.find_last_not_of(" \t");
+
+    return str.substr(first, last - first + 1);
+}
+
 
 /* **********************************************/
 /*                                              */
@@ -377,68 +391,94 @@ std::vector<std::string> ft_split_2(const std::string& str, const std::string& d
 
 void Execution::ft_cgi_finish(Client& client)
 {
-    if(client.cgi_rsp.stdout_eof==false || client.cgi_rsp.child_reaped==false)
+    if (!client.cgi_rsp.stdout_eof || !client.cgi_rsp.child_reaped)
         return;
 
-    if(client.cgi_rsp.child_exit_status != 0 || client.cgi_rsp.raw_output.empty())
+    if (client.cgi_rsp.child_exit_status != 0 ||
+        client.cgi_rsp.raw_output.empty())
     {
         ft_handle_error(client, 502);
         return;
     }
 
-    
     std::string tmp_heads;
     std::string tmp_body;
     std::string tmp_del;
 
     size_t ps;
 
-    tmp_del="\r\n";
-    ps=client.cgi_rsp.raw_output.find("\r\n\r\n");
+    tmp_del = "\r\n";
+    ps = client.cgi_rsp.raw_output.find("\r\n\r\n");
+
     if (ps == std::string::npos)
     {
-        tmp_del="\n";
-        ps=client.cgi_rsp.raw_output.find("\n\n");
+        tmp_del = "\n";
+        ps = client.cgi_rsp.raw_output.find("\n\n");
+
         if (ps == std::string::npos)
-        {   
+        {
             ft_handle_error(client, 502);
             return;
         }
     }
-    tmp_heads=client.cgi_rsp.raw_output.substr(0,ps);
-    tmp_body=client.cgi_rsp.raw_output.substr(ps+tmp_del.size()*2);
 
-
-    client.rsp.status_code = 200;
-
-    std::vector<std::string> tmp_1=ft_split_2(tmp_heads, tmp_del);
-    for(size_t i=0; i<tmp_1.size();i++)
+    tmp_heads = client.cgi_rsp.raw_output.substr(0, ps);
+    if (tmp_heads.size() > MAX_CGI_OUTPUT)
     {
-        ps=tmp_1[i].find(":");
+        ft_handle_error(client, 502);
+        return;
+    }
+    tmp_body = client.cgi_rsp.raw_output.substr(ps + tmp_del.size() * 2);
+
+
+    HttpParser lol;
+
+    std::map<std::string, std::string> tmp_headers;
+    int tmp_status = 200;
+    
+    bool f_has_status = false;
+    bool f_has_location = false;
+    bool f_has_content_type = false;
+
+
+    std::vector<std::string> tmp_1 = ft_split_2(tmp_heads, tmp_del);
+    for (size_t i = 0; i < tmp_1.size(); i++)
+    {
+        ps = tmp_1[i].find(':');
+
         if (ps == std::string::npos)
-        {   
-            ft_handle_error(client, 502);
-            return;
-        }
-
-        std::string tmp_2_key=tmp_1[i].substr(0,ps);
-        std::string tmp_3_val=tmp_1[i].substr(ps+1);
-
-        HttpParser lol;
-        if(!lol.valid_header_name(tmp_2_key) || 
-            !lol.valid_header_value(tmp_3_val))
-        {   
-            ft_handle_error(client, 502);
-            return;
-        }
-
-        std::string key=ft_to_lower(tmp_2_key);
-        if(key=="status")
         {
-            tmp_3_val = ft_trim(tmp_3_val);
+            ft_handle_error(client, 502);
+            return;
+        }
+
+        std::string tmp_2_key = tmp_1[i].substr(0, ps);
+        std::string tmp_3_val = tmp_1[i].substr(ps + 1);
+        
+        if (!lol.valid_header_name(tmp_2_key) ||
+            !lol.valid_header_value(tmp_3_val))
+        {
+            ft_handle_error(client, 502);
+            return;
+        }
+
+        std::string key = ft_to_lower(tmp_2_key);
+        tmp_3_val = ft_trim_2(tmp_3_val);
+
+
+        if (key == "status")
+        {
+            if (f_has_status)
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+
+            f_has_status = true;
 
             if (tmp_3_val.size() < 3 ||
-                tmp_3_val.find_first_not_of("0123456789", 0, 3) != std::string::npos ||
+                tmp_3_val.find_first_not_of("0123456789", 0, 3)
+                    != std::string::npos ||
                 (tmp_3_val.size() > 3 && tmp_3_val[3] != ' '))
             {
                 ft_handle_error(client, 502);
@@ -446,29 +486,109 @@ void Execution::ft_cgi_finish(Client& client)
             }
 
             int code = ft_strtoi(tmp_3_val.substr(0, 3));
-            if (code < 100 || code > 599)
+
+            if (code < 200 || code > 599)
             {
                 ft_handle_error(client, 502);
                 return;
             }
-            client.rsp.status_code = code;
+
+            tmp_status = code;
         }
-        else if( key == "content-length" || key == "transfer-encoding" || key == "connection" || key == "keep-alive" || key == "te" || key == "trailer" || key == "upgrade" || key == "proxy-connection"
-        ) 
+        else if (key == "location")
+        {
+            if (f_has_location || tmp_3_val.empty())
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+
+            f_has_location = true;
+            tmp_headers["location"] = tmp_3_val;
+        }
+        else if (key == "content-type")
+        {
+            if (f_has_content_type || tmp_3_val.empty())
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+
+            f_has_content_type = true;
+            tmp_headers["content-type"] = tmp_3_val;
+        }
+        else if (
+            key == "content-length" ||
+            key == "transfer-encoding" ||
+            key == "connection" ||
+            key == "keep-alive" ||
+            key == "te" ||
+            key == "trailer" ||
+            key == "upgrade" ||
+            key == "proxy-connection"
+        )
         {
             continue;
         }
         else
         {
-            client.rsp.headers[key]=tmp_3_val;
+            tmp_headers[key] = tmp_3_val;
         }
     }
-    
+
+    // 4. Handle Location without explicit Status
+    if (f_has_location && !f_has_status)
+    {
+        std::string location = ft_to_lower(tmp_headers["location"]);
+
+        if (location.compare(0, 7, "http://") == 0 ||
+            location.compare(0, 8, "https://") == 0)
+        {
+            if (!tmp_body.empty())
+            {
+                ft_handle_error(client, 502);
+                return;
+            }
+
+            tmp_status = 302;
+        }
+        else
+        {
+            // Internal CGI redirect , for later mybyxd
+            ft_handle_error(client, 502);
+            return;
+        }
+    }
+
+    // 5. Validate required Content-Type
+    if (!f_has_content_type && !f_has_location &&
+        tmp_status != 204 &&
+        tmp_status != 205 &&
+        tmp_status != 304)
+    {
+        ft_handle_error(client, 502);
+        return;
+    }
+
+    // 6. Validate bodyless statuses
+    if ((tmp_status == 204 ||
+         tmp_status == 205 ||
+         tmp_status == 304) &&
+        !tmp_body.empty())
+    {
+        ft_handle_error(client, 502);
+        return;
+    }
+
     if (client.rsp.body_fd != -1)
         close(client.rsp.body_fd);
     client.rsp.body_fd = -1;
 
-    client.rsp.body.clear();    
-    client.rsp.body=tmp_body;
-    client.rsp.body_size=tmp_body.size();
+    client.rsp.status_code = tmp_status;
+    client.rsp.headers = tmp_headers;
+
+    client.rsp.body = tmp_body;
+    client.rsp.body_size = tmp_body.size();
+
+    client.rsp.responc.clear();
 }
