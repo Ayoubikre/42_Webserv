@@ -19,10 +19,11 @@
 #include <poll.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <stdint.h>
+#include <signal.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/time.h>
-#include <stdint.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>

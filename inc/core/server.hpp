@@ -11,6 +11,7 @@
 #define SK_PORT 8080
 #define BACKLOG_MAX SOMAXCONN
 #define T_OUT 500
+#define CGI_T_OUT 5000
 #define W_BUFF_SIZE 24096
 #define R_BUFF_SIZE 24096
 
@@ -92,5 +93,19 @@ typedef struct client_info{
   client_info() : parser(),cgi_rsp(){}
   
 } Client;
+
+enum pipe_type{
+  P_STDIN,
+  P_STDOUT,
+  P_CLOSED
+};
+
+struct CgiPipe{
+  int pipe_fd;
+  pipe_type p_type;
+  Client &client;  
+};
+
+typedef std::map<int, CgiPipe> CgiPipeMap;
 
 #endif
