@@ -4,10 +4,10 @@
 #include "../core/server.hpp"
 
 #define MAX_CGI_OUTPUT  20 * 1024 * 1024
-
 class Execution
 {
     friend int connection_handler(Config &cfg);
+    friend void ft_cgi_finish(Client& client);
 
     private:
         int status;
@@ -87,7 +87,6 @@ class Execution
         int ft_cgi_build_pipes();
         void ft_cgi_child();
         int ft_cgi_parent(Client& client);
-        void ft_cgi_finish(Client& client);
 
     public:
         Execution(Client& client);
@@ -101,3 +100,5 @@ std::string ft_to_string(T value)
     ss << value;
     return ss.str();
 }
+
+void ft_cgi_finish(Client& client);
