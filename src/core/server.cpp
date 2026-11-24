@@ -110,14 +110,32 @@ double get_time(){
   return ((double)tv.tv_sec * 1000.0) + ((double)tv.tv_usec / 1000.0);
 }
 
+std::string bytes_to_string(const sockaddr_in &address)
+{
+    const unsigned char *octets =
+        reinterpret_cast<const unsigned char *>(&address.sin_addr.s_addr);
+
+    std::ostringstream ip;
+    ip << static_cast<unsigned int>(octets[0]) << '.'
+       << static_cast<unsigned int>(octets[1]) << '.'
+       << static_cast<unsigned int>(octets[2]) << '.'
+       << static_cast<unsigned int>(octets[3]);
+
+    return ip.str();
+}
+
 void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client> &clients, server_info &server){
 
-  int new_fd = accept(listenFd, NULL, NULL);
+  sockaddr_in client_addr = {};
+  socklen_t client_len = sizeof(client_addr);
+  
+
+  int new_fd = accept(listenFd, reinterpret_cast<sockaddr *>(&client_addr), &client_len);
   if (new_fd < 0){
     std::cerr << "Error: Couldn't accept new client\n";
     return ;
   }
-  
+
   if(!set_non_blocking(new_fd) || fcntl(new_fd, F_SETFD, FD_CLOEXEC) < 0){
     std::cerr << "Error: Couldn't set client fd to non blocking\n";
     close(new_fd);
@@ -125,6 +143,7 @@ void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client
   }
 
   Client new_client;
+  new_client.client_ip = bytes_to_string(client_addr); 
   new_client.fd = new_fd;
   new_client.r_bytes = 0;
   new_client.w_bytes = 0;
@@ -141,13 +160,14 @@ void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client
     close(new_fd);
     return ;
   }
-  
+
   pollfd new_pclient = {};
   new_pclient.fd = new_fd;
   new_pclient.events = POLLIN;
   new_pclient.revents = 0;
   pollfds.push_back(new_pclient);
 }
+
 
 uint32_t convert_ip(std::string &ip){
     unsigned int parts[4] = {0};

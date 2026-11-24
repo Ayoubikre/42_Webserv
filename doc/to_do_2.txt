@@ -1,0 +1,1 @@
+Postponed features: PATH_INFO, internal redirects and dynamic Connection header filtering. The full-server timeout, output limits during pipe reads and descriptor inheritance still need integration verification with Dev 1.

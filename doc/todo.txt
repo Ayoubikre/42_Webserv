@@ -53,20 +53,6 @@ Minor corrections and improvements
 - [ ] Expand MIME types if needed.
 - [ ] Clean unnecessary comments and debug output.
 
-Integration with Dev 1 and Dev 2
-- [ ] Confirm response FD initialization and ownership.
-- [ ] Confirm FD cleanup on client disconnection.
-- [ ] Confirm local IP and port selection.
-- [ ] Confirm maximum request body size enforcement.
-- [ ] Confirm maximum URI length enforcement.
-- [ ] Confirm Content-Length and Transfer-Encoding validation.
-- [ ] Confirm chunked request decoding.
-- [ ] Confirm no Content-Length header for 204 responses.
-- [ ] Confirm no response body for HEAD requests.
-- [ ] Confirm large-file Content-Length conversion.
-- [ ] Confirm handling of files changing size during transmission.
-- [ ] Confirm response header serialization and validation.
-- [ ] Confirm CGI integration with the single poll loop.
 
 Final testing
 - [ ] Complete CGI implementation.

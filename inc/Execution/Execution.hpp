@@ -3,7 +3,8 @@
 #include "../main.hpp"
 #include "../core/server.hpp"
 
-#define MAX_CGI_OUTPUT  20 * 1024 * 1024
+#define MAX_CGI_HEADERS (16 * 1024)
+#define MAX_CGI_OUTPUT  (20 * 1024 * 1024)
 class Execution
 {
     friend int connection_handler(Config &cfg);
@@ -82,7 +83,7 @@ class Execution
         void ft_handle_cgi(Client& client);
         int ft_cgi_init();
         int ft_cgi_handle_path();
-        int ft_cgi_build_env();
+        int ft_cgi_build_env(Client& client);
         int ft_cgi_build_argv();
         int ft_cgi_build_pipes();
         void ft_cgi_child();

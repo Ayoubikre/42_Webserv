@@ -76,7 +76,8 @@ typedef struct client_info{
   
   double t_out;
   
-  
+  std::string client_ip;
+    
   std::string request_buffer;
 
     HttpParser parser;
