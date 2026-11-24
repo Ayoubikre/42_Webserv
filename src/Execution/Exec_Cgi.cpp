@@ -558,13 +558,12 @@ void ft_cgi_finish(Client& client)
             f_has_status = true;
 
             if (tmp_3_val.size() < 3 ||
-                tmp_3_val.find_first_not_of("0123456789", 0, 3)
-                    != std::string::npos ||
-                (tmp_3_val.size() > 3 && tmp_3_val[3] != ' '))
-            {
-                ft_handle_error_3(client, 502);
-                return;
-            }
+                    tmp_3_val.substr(0, 3).find_first_not_of("0123456789") != std::string::npos ||
+                    (tmp_3_val.size() > 3 && tmp_3_val[3] != ' '))
+                {
+                    ft_handle_error_3(client, 502);
+                    return;
+                }
 
             int code = ft_strtoi(tmp_3_val.substr(0, 3));
 
