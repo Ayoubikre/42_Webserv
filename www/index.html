@@ -1,12 +1,105 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hello World</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Testing ground · Webserv</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/testing.js" defer></script>
+  <script src="/uploads-panel.js" defer></script>
 </head>
 <body>
-    <h1>Hello World</h1>
+  <header class="site-header">
+    <div class="shell masthead">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">W</span> Webserv</a>
+      <code id="origin"></code>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Testing ground</h1>
+      <p>Manage files, run CGI scripts, and inspect the HTTP response from your server.</p>
+    </div>
+    <noscript>Enable JavaScript to load files and send requests.</noscript>
+    <div class="workbench">
+      <div class="controls">
+        <section class="panel" id="files" aria-labelledby="files-title">
+          <header class="panel-head">
+            <div><code>/uploads/</code><h2 id="files-title">Uploads</h2></div>
+            <button type="button" id="uploads-refresh">Refresh list</button>
+          </header>
+          <form id="upload-form">
+            <label for="upload-files">Upload to this folder</label>
+            <div class="upload-picker">
+              <input type="file" multiple required id="upload-files">
+              <button class="primary" id="upload-submit">Upload files</button>
+            </div>
+          </form>
+          <nav id="uploads-folder" aria-label="Current upload folder"></nav>
+          <div class="selection-bar">
+            <label><input type="checkbox" id="uploads-all" disabled> Select all files</label>
+            <span id="uploads-selected">0 selected</span>
+          </div>
+          <div id="uploads-list" aria-label="Folder contents"></div>
+          <div class="file-actions">
+            <button type="button" class="danger" id="uploads-delete" disabled>Delete selected</button>
+            <a href="#inspector">View response</a>
+          </div>
+          <p class="action-note" id="uploads-summary" role="status"></p>
+        </section>
+
+        <section class="panel" id="cgi" aria-labelledby="cgi-title">
+          <header class="panel-head"><div><code>/cgi-bin/</code><h2 id="cgi-title">CGI scripts</h2></div></header>
+          <form id="cgi-form">
+            <label for="script">Script</label>
+            <select id="script">
+              <option value="/cgi-bin/post_size.py" data-method="POST">Count request bytes · post_size.py</option>
+              <option value="/cgi-bin/s.py" data-method="GET">Custom status and header · s.py</option>
+              <option value="/cgi-bin/image.py" data-method="GET">Return a PNG · image.py</option>
+              <option value="/cgi-bin/list.sh" data-method="GET">Shell directory listing · list.sh</option>
+            </select>
+            <div id="cgi-body-field">
+              <label for="cgi-body">Request body</label>
+              <textarea id="cgi-body" rows="3">Hello, Webserv!</textarea>
+            </div>
+            <div class="action-row"><button class="primary">Run script</button><a href="#inspector">View response</a></div>
+          </form>
+        </section>
+
+        <section class="panel" id="routes" aria-labelledby="routes-title">
+          <header class="panel-head"><div><code>default.conf</code><h2 id="routes-title">HTTP routes</h2></div></header>
+          <div class="route-list">
+            <button type="button" data-method="GET" data-path="/index.html"><b>GET</b><span>Static page</span><code>/index.html</code></button>
+            <button type="button" data-method="GET" data-path="/uploads/test/"><b>GET</b><span>Directory listing</span><code>/uploads/test/</code></button>
+            <button type="button" data-method="GET" data-path="/old-page"><b>GET</b><span>Follow redirect</span><code>/old-page</code></button>
+            <button type="button" data-method="GET" data-path="/webserv-missing-file.txt"><b>GET</b><span>Missing file</span><code>/webserv-missing-file.txt</code></button>
+            <button type="button" data-method="POST" data-path="/index.html"><b>POST</b><span>Method restriction</span><code>/index.html</code></button>
+          </div>
+          <a class="inspector-link" href="#inspector">View response</a>
+        </section>
+      </div>
+      <section class="inspector" id="inspector" aria-labelledby="response-title">
+        <header class="console-head">
+          <h2 id="response-title">Response inspector</h2>
+          <span id="status" class="status">Idle</span>
+        </header>
+        <div class="console-content">
+          <p id="announcement" role="status">Send a request to see the server’s reply.</p>
+          <div id="exchange" hidden>
+            <div class="request-line"><b id="method"></b> <code id="path"></code></div>
+            <p id="metrics"></p>
+            <details><summary>Request details</summary><pre id="request-info"></pre></details>
+            <div id="response-data" hidden>
+              <details open><summary>Response headers</summary><pre id="headers"></pre></details>
+              <h3>Response body</h3>
+              <pre id="response-body"></pre>
+              <img id="image-preview" alt="Image returned by Webserv" hidden>
+              <a id="download-file" hidden>Download file</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
 </body>
 </html>

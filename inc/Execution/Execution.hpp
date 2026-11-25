@@ -103,3 +103,4 @@ std::string ft_to_string(T value)
 }
 
 void ft_cgi_finish(Client& client);
+void ft_handle_error_3(Client& client, int s);

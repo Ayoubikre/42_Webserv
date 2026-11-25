@@ -15,6 +15,9 @@
 #define W_BUFF_SIZE 24096
 #define R_BUFF_SIZE 24096
 
+#define MAX_CGI_HEADERS (16 * 1024)
+#define MAX_CGI_OUTPUT  (20 * 1024 * 1024)
+
 enum states{
   READ,
   WRITE,
@@ -75,9 +78,7 @@ typedef struct client_info{
   size_t max_size;
   
   double t_out;
-  
-  std::string client_ip;
-    
+
   std::string request_buffer;
 
     HttpParser parser;
@@ -90,6 +91,8 @@ typedef struct client_info{
 
   std::string response_buffer;
 
+  std::string client_ip;
+  ssize_t fd_bytes_left;
 
   client_info() : parser(),cgi_rsp(){}
   

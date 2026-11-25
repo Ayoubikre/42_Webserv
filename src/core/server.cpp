@@ -135,7 +135,7 @@ void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client
     std::cerr << "Error: Couldn't accept new client\n";
     return ;
   }
-
+  
   if(!set_non_blocking(new_fd) || fcntl(new_fd, F_SETFD, FD_CLOEXEC) < 0){
     std::cerr << "Error: Couldn't set client fd to non blocking\n";
     close(new_fd);
@@ -149,6 +149,7 @@ void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client
   new_client.w_bytes = 0;
   new_client.tr_bytes = 0;
   new_client.tw_bytes = 0;
+  new_client.fd_bytes_left = 0;
   new_client.localHost = server.ip;
   new_client.localPort = server.port;
   new_client.t_out = get_time();
@@ -160,14 +161,13 @@ void add_client(int listenFd, std::vector<pollfd> &pollfds, std::map<int, Client
     close(new_fd);
     return ;
   }
-
+  
   pollfd new_pclient = {};
   new_pclient.fd = new_fd;
   new_pclient.events = POLLIN;
   new_pclient.revents = 0;
   pollfds.push_back(new_pclient);
 }
-
 
 uint32_t convert_ip(std::string &ip){
     unsigned int parts[4] = {0};
@@ -348,6 +348,8 @@ bool sk_handle_pipes(CgiPipe pipe, CgiPipeMap &pipes, int i, std::vector<pollfd>
       return false;
     if(r > 0){
       pipe.client.cgi_rsp.raw_output.append(buffer, r);
+      if(pipe.client.cgi_rsp.raw_output.size() > MAX_CGI_OUTPUT)
+        return false;
       return true;
     }
     pipe.client.cgi_rsp.stdout_eof = true;
@@ -358,6 +360,23 @@ bool sk_handle_pipes(CgiPipe pipe, CgiPipeMap &pipes, int i, std::vector<pollfd>
   pipes.erase(pollfds[i].fd);
   pollfds.erase(pollfds.begin() + i);
   return true;
+}
+
+
+void sk_generate_error(Client &crnt_client, std::vector<pollfd> &pollfds, int i, int error_code){
+
+  crnt_client.parsed_req = HttpRequest();
+  ft_log_request(crnt_client.parsed_req);
+  ft_handle_error_3(crnt_client, error_code);
+  ft_log_response(crnt_client.rsp);
+  crnt_client.rsp.headers["Connection"] = "close";
+  HttpResponseBuilder builder;
+  builder.build(crnt_client.rsp);
+
+  crnt_client.r_bytes = 0;
+  crnt_client.status = WRITE_THEN_CLOSE;
+  crnt_client.t_out = get_time();
+  pollfds[i].events = POLLOUT;
 }
 
 int connection_handler(Config &cfg){
@@ -391,6 +410,7 @@ int connection_handler(Config &cfg){
     }
     
     std::set<int> clients_to_close;
+    std::set<int> cgi_pipe_errors;
     for(size_t i = pollfds.size(); i > 0;){
       i--;
       
@@ -423,35 +443,15 @@ int connection_handler(Config &cfg){
       if(type == SERVER)
         continue;
 
-      // std::map<int, CgiPipe>::iterator f = pipes.find(pollfds[i].fd);
-      // if(f != pipes.end()){
-      //   type = CGI;
-      //   if(!sk_handle_pipes(f->second, pipes, i, pollfds)){
-      //     close(f->second.client.cgi_rsp.stdin_write_fd);
-      //     close(f->second.client.cgi_rsp.stdout_read_fd);
-      //     close(f->second.client.fd);
-      //     pollfds.erase(pollfds.begin() + i);
-      //     int other_fd = f->second.p_type == P_STDIN ? f->second.client.cgi_rsp.stdout_read_fd : f->second.client.cgi_rsp.stdin_write_fd; 
-      //     std::vector<pollfd>::iterator it = std::find(pollfds.begin(), pollfds.end(), other_fd);
-      //     if(it != pollfds.end())
-      //       pollfds.erase(it);
-      //     pollfds.erase(pollfds.begin() + f->second.client_index);
-      //     std::map<int, Client>::iterator found = clients.find(pollfds[i].fd);
-      //     clients.erase(found);
-      //     continue;
-      //   }
-      // }
-
-
       CgiPipeMap::iterator f = pipes.find(pollfds[i].fd);
       if(f != pipes.end()){
         int client_fd = f->second.client.fd;
 
-        if(clients_to_close.count(client_fd))
+        if(clients_to_close.count(client_fd) || cgi_pipe_errors.count(client_fd))
           continue;
 
         if(!sk_handle_pipes(f->second, pipes, i, pollfds))
-          clients_to_close.insert(client_fd);
+          cgi_pipe_errors.insert(client_fd);
 
         continue;
       }
@@ -467,78 +467,62 @@ int connection_handler(Config &cfg){
       }
           
       Client &crnt_client = found->second;
-      double timeout = crnt_client.status == WAIT ? CGI_T_OUT : T_OUT;
 
       if(clients_to_close.count(crnt_client.fd))
         continue;
 
       if(pollfds[i].revents & (POLLERR | POLLNVAL)
         || ((pollfds[i].revents & POLLHUP) && !(pollfds[i].revents & (POLLIN | POLLOUT)))
-        || (get_time() - crnt_client.t_out) > timeout){
+        || (crnt_client.status != WAIT && get_time() - crnt_client.t_out > T_OUT)){
 
         clients_to_close.insert(crnt_client.fd);
         continue;
       }
-
-      if(pollfds[i].revents & POLLIN){
-        char buffer[R_BUFF_SIZE];
-        ssize_t res = recv(pollfds[i].fd, buffer, sizeof(buffer), 0);
-
-        // client sent data, write it in r_buff, parser reads it and continues creating request
-        if (res > 0){ 
-          crnt_client.r_bytes = res;
-          crnt_client.tr_bytes += res;
-          crnt_client.t_out = get_time();
-          crnt_client.request_buffer.append(buffer, res);
-          // crnt_client.parser.parse(crnt_client.request_buffer);
-        }
-
-        // client closes its end of write, switch to POLLOUT and send response
-          // (got a full request and generated a proper response /
-          //  got an unfinished request and generated an error response)
-          // client socket auto closes when timeout is reached
-        else if(res == 0){      
-          crnt_client.r_bytes = 0; // parser must stop expecting more reads and finish the response
-          crnt_client.status = WRITE_THEN_CLOSE; // write code should check for CLOSED before switching to READ and POLLIN, in that case close and cleanup
-          pollfds[i].events = POLLOUT;
-          crnt_client.t_out = get_time();
-
-          // TODO: generate a response
-          ft_log("here");
-          
-          continue;
-        }
-
-        // an error was flagged, but since we can't check errno we can't diff between
-          // a server breaking error and a simple pause flag sent by the client, so we close the socket
-        else if (res < 0){
-          clients_to_close.insert(crnt_client.fd);
-          continue;
-        }
-      }
       
       if(crnt_client.status == READ){
+
+        bool reached_eof = false;
+
+        if(pollfds[i].revents & POLLIN){
+          char buffer[R_BUFF_SIZE];
+          ssize_t res = recv(pollfds[i].fd, buffer, sizeof(buffer), 0);
+
+          // client sent data, write it in r_buff, parser reads it and continues creating request
+          if (res > 0){ 
+            crnt_client.r_bytes = res;
+            crnt_client.tr_bytes += res;
+            crnt_client.t_out = get_time();
+            crnt_client.request_buffer.append(buffer, res);
+            // crnt_client.parser.parse(crnt_client.request_buffer);
+          }
+
+          // client closes its end of write, switch to POLLOUT and send response
+            // (got a full request and generated a proper response /
+            //  got an unfinished request and generated an error response)
+            // client socket auto closes when timeout is reached
+          if(res == 0)
+            reached_eof = true;
+          //   crnt_client.r_bytes = 0; // parser must stop expecting more reads and finish the response
+          //   crnt_client.status = WRITE_THEN_CLOSE; // write code should check for CLOSED before switching to READ and POLLIN, in that case close and cleanup
+          //   pollfds[i].events = POLLOUT;
+          //   crnt_client.t_out = get_time();
+
+          //   // TODO: generate a response
+          //   ft_log("here");
+          // }
+
+          // an error was flagged, but since we can't check errno we can't diff between
+            // a server breaking error and a simple pause flag sent by the client, so we close the socket
+          else if (res < 0){
+            clients_to_close.insert(crnt_client.fd);
+            continue;
+          }
+        }
+
         crnt_client.parser.parse(crnt_client.request_buffer);
       
         if (crnt_client.parser.has_error()) {
-            ft_log("its a fucking errorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr");
-  
-            const int error_code = crnt_client.parser.get_error_code();
-          
-
-            crnt_client.parsed_req = HttpRequest();
-            ft_log_request(crnt_client.parsed_req);
-            Execution exec_client(crnt_client);
-            exec_client.ft_handle_error_2(crnt_client, error_code);
-            ft_log_response(crnt_client.rsp);
-            crnt_client.rsp.headers["Connection"] = "close";
-            HttpResponseBuilder builder;
-            builder.build(crnt_client.rsp);
-
-            crnt_client.r_bytes = 0;
-            crnt_client.status = WRITE_THEN_CLOSE;
-            crnt_client.t_out = get_time();
-            pollfds[i].events = POLLOUT;
+            sk_generate_error(crnt_client, pollfds, i, crnt_client.parser.get_error_code());
             continue;
         }
 
@@ -563,42 +547,65 @@ int connection_handler(Config &cfg){
           }
         
           crnt_client.r_bytes = 0;
-          crnt_client.status = WRITE; 
+
+          std::map<std::string, std::string>::const_iterator connection =
+              crnt_client.parsed_req.headers.find("connection");
+
+          if (connection != crnt_client.parsed_req.headers.end() && connection->second == "close") {
+              crnt_client.status = WRITE_THEN_CLOSE;
+              crnt_client.rsp.headers["Connection"] = "close";
+          } else {
+              crnt_client.status = WRITE;
+          }
+
+          // crnt_client.status = WRITE; 
           pollfds[i].events = POLLOUT;
           crnt_client.t_out = get_time();
           ft_log_response(crnt_client.rsp);
 
           HttpResponseBuilder builder;
           builder.build(crnt_client.rsp);
+          if(crnt_client.rsp.body_fd != -1)
+            crnt_client.fd_bytes_left = crnt_client.rsp.body_size;
+        }
 
+        else if(reached_eof){
+          if(crnt_client.parser.get_state() == HttpParser::REQUEST_LINE && crnt_client.request_buffer.empty())
+            clients_to_close.insert(crnt_client.fd);
+          else{
+            sk_generate_error(crnt_client, pollfds, i, HttpParser::BAD_REQUEST);
+            continue;
+          }     
         }
 
       }  // [ ... ] call the parse and CGI functions, must communicate when client is removed
           // get info on request finished to switch event to POLLOUT + status to WRITE and vise versa with the response 
 
-
       if(pollfds[i].revents & POLLOUT){
- 
+
       //	else if (crnt_client.rsp.body_size <= MAX_INLINE_BODY)
       // 
 
         if(crnt_client.rsp.body_fd != -1 && crnt_client.tw_bytes == crnt_client.rsp.responc.size()){
 
 //          std::cout << "ITS USING THE BODY_FD FINALLYYYYYYYYY\n";
-    
-          char buff[W_BUFF_SIZE];
-          if(crnt_client.response_buffer.empty()){
-            ssize_t red = read(crnt_client.rsp.body_fd, buff, sizeof(buff));
   
+          char buff[W_BUFF_SIZE];
+          if(crnt_client.response_buffer.empty() && crnt_client.fd_bytes_left > 0){
+            ssize_t amount = crnt_client.fd_bytes_left < W_BUFF_SIZE ? crnt_client.fd_bytes_left : W_BUFF_SIZE;
+            ssize_t red = read(crnt_client.rsp.body_fd, buff, amount);
+
             if(red > 0){
               crnt_client.response_buffer.append(buff, red);
+              crnt_client.fd_bytes_left -= red;
             }
-            if(red == 0){
-              close(crnt_client.rsp.body_fd); // should i close this fd or do the other's code close it?
-              crnt_client.rsp.body_fd = -1;
+            if(red <= 0){
+              clients_to_close.insert(crnt_client.fd);
+              continue;
             }
-
+            
           }
+          
           if(!crnt_client.response_buffer.empty()){
              ssize_t res = send(pollfds[i].fd, crnt_client.response_buffer.c_str(), crnt_client.response_buffer.size(), MSG_NOSIGNAL);
 
@@ -613,8 +620,11 @@ int connection_handler(Config &cfg){
               continue;
             } 
           }
-          
-          continue;
+          if(crnt_client.fd_bytes_left > 0 || !crnt_client.response_buffer.empty())
+            continue;
+
+          close(crnt_client.rsp.body_fd);
+          crnt_client.rsp.body_fd = -1;
         }
 
         if(crnt_client.tw_bytes < crnt_client.rsp.responc.size()){
@@ -655,7 +665,6 @@ int connection_handler(Config &cfg){
           }
         }
       }
-     
       
     
     } // for()
@@ -665,11 +674,40 @@ int connection_handler(Config &cfg){
     {
         Client &client = it->second;
 
-        if (client.status != WAIT
-            || clients_to_close.count(client.fd))
+        if (client.status != WAIT || clients_to_close.count(client.fd)){
             continue;
+        }
 
         CgiState &cgi = client.cgi_rsp;
+
+        int error_code = 0;
+        if(cgi_pipe_errors.count(client.fd))
+          error_code = 502;
+        else if(get_time() - client.t_out > CGI_T_OUT)
+          error_code = 504;
+
+        if(error_code != 0){
+          sk_close_pipe(cgi.stdin_write_fd, pipes, pollfds);
+          sk_close_pipe(cgi.stdout_read_fd, pipes, pollfds);
+
+          if(cgi.pid > 0 && !cgi.child_reaped) {
+            kill(cgi.pid, SIGKILL);
+            retired_pids.push_back(cgi.pid);
+          }
+          cgi.pid = -1;
+
+          size_t i = 0;
+          while(i < pollfds.size() && pollfds[i].fd != client.fd){
+            i++;
+          }
+
+          if(i != pollfds.size())
+            sk_generate_error(client, pollfds, i, error_code);
+          else
+            clients_to_close.insert(client.fd);
+
+          continue;
+        }
 
         if (!cgi.child_reaped) {
             int status = 0;
@@ -696,24 +734,19 @@ int connection_handler(Config &cfg){
         if (!cgi.stdout_eof)
             continue;
 
-        // Close remaining CGI descriptors before finalizing.
         sk_close_pipe(cgi.stdin_write_fd, pipes, pollfds);
         sk_close_pipe(cgi.stdout_read_fd, pipes, pollfds);
 
-        // Dev 3: Parse CGI output or generate a 502 response.
         ft_cgi_finish(client);
 
         ft_log_response(client.rsp);
 
-        // Dev 1: Serialize HTTP response.
         HttpResponseBuilder builder;
         builder.build(client.rsp);
 
-        // Transition WAIT -> WRITE.
         client.status = WRITE;
         client.t_out = get_time();
 
-        // Reactivate the client's socket for sending.
         for (size_t k = 0; k < pollfds.size(); ++k)
         {
             if (pollfds[k].fd == client.fd)
@@ -764,18 +797,18 @@ int connection_handler(Config &cfg){
 }
 
 
-int main(int ac, char **av){
+int main(int ac, char **av)
+{
 
-  std::string configFile;
-  configFile = (ac != 2) ? "default.conf" : av[1];
-
+  if(ac != 2) return 1;
+  
   if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
       std::cerr << "Error: couldn't ignore SIGPIPE\n";
       return 1;
   }
 
   try{
-    Config cfg(configFile);
+    Config cfg(av[1]);
     ft_log("Starting in 3, 2, 1......");
     connection_handler(cfg);
 
