@@ -2,4 +2,4 @@
 
 printf 'Content-Type: text/plain\r\n\r\n'
 
-ls -aR
+ls -la
