@@ -538,7 +538,9 @@ int connection_handler(Config &cfg){
 
         else if(crnt_client.parser.is_complete()){
       
-          crnt_client.parsed_req = crnt_client.parser.get_request();
+          // crnt_client.parsed_req = crnt_client.parser.get_request();   // old
+          crnt_client.parser.transfer_request(crnt_client.parsed_req);  //new -> memory optimazion , remove hard copy , to .swap() function
+
           crnt_client.parsed_req.localHost = crnt_client.localHost; 
           crnt_client.parsed_req.localPort = crnt_client.localPort; 
           ft_log_request(crnt_client.parsed_req);
