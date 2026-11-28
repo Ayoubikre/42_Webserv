@@ -1,6 +1,7 @@
 #include "../../inc/main.hpp"
 #include "../../inc/core/server.hpp"
 #include "../../inc/Execution/Execution.hpp"
+#include "../../inc/http/session.hpp"
 
 // TODO: any push back and other functions that allocate need to be checked so that they
 //         don't throw and end the whole program
@@ -419,6 +420,7 @@ int connection_handler(Config &cfg){
   std::vector<pid_t> retired_pids;
   
   std::vector<ServerConfig> servers = cfg.getServers();
+  sessionManager clients_session;
 
   for(size_t i = 0; i < servers.size(); i++){
     add_listener(pollfds, serverfds, servers[i]);
@@ -571,8 +573,7 @@ int connection_handler(Config &cfg){
           ft_log_request(crnt_client.parsed_req);
           crnt_client.cgi_rsp = CgiState();
           Execution exec_client(crnt_client);
-          exec_client.ft_handle_resource(crnt_client, cfg);
-        
+          exec_client.ft_handle_resource(crnt_client, cfg, clients_session);
           if(crnt_client.status == WAIT){
             crnt_client.t_out = get_time();
             pollfds[i].events = 0; // pause the client's events until cgi finishes

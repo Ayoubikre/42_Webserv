@@ -1,4 +1,5 @@
 #include "../../inc/Execution/Execution.hpp"
+#include "../../inc/http/session.hpp"
 
 /* **********************************************/
 /*                                              */
@@ -31,7 +32,7 @@ Execution::Execution(Client& client):
 /*                                              */
 /* **********************************************/
 
-void Execution::ft_handle_resource(Client& client, Config& conf)
+void Execution::ft_handle_resource(Client& client, Config& conf, sessionManager& client_ss)
 {
     if(ft_select_server(conf)==-1)
     {

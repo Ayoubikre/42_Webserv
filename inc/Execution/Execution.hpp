@@ -93,7 +93,7 @@ class Execution
 
     public:
         Execution(Client& client);
-        void ft_handle_resource(Client& client, Config& conf);
+        void ft_handle_resource(Client& client, Config& conf, sessionManager& client_ss);
 };
 
 template <typename T>
