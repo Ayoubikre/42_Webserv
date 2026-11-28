@@ -15,14 +15,15 @@ SRC = 	src/core/server.cpp\
 OBJ = $(SRC:.cpp=.o)
 
 HEAD = 	inc/core/server.hpp\
+		inc/Execution/Execution.hpp\
 		inc/http/config.hpp\
 		inc/http/configParser.hpp\
 		inc/http/http.hpp\
-		inc/http/session.hpp\
 		inc/http/response.hpp\
-		inc/Execution/Execution.hpp
+		inc/http/session.hpp\
+		inc/main.hpp
 
-NAME = sr
+NAME = webserv
 
 all: $(NAME)
 
