@@ -42,6 +42,7 @@ static void ft_log_request(const HttpRequest& req)
         ft_log("  " << it->first << " : [" << it->second << "]");
     }
 
+
     // Body
     ft_log("\n[BODY]");
     ft_log("Body Size     : " << req.body.size() << " bytes");
@@ -60,12 +61,20 @@ static void ft_log_response(const HttpResponse& rsp)
     ft_log("Status Code   : [" << rsp.status_code << "]");
 
     // Headers
-    ft_log("\n[HEADERS] (" << rsp.headers.size() << ")");
-
+    ft_log("\n[HEADERS] (" << rsp.headers.size()
+        + rsp.set_cookies.size() << ")");
+        
     for (std::map<std::string, std::string>::const_iterator it =
          rsp.headers.begin(); it != rsp.headers.end(); ++it)
     {
         ft_log("  " << it->first << " : [" << it->second << "]");
+    }
+
+    // Set-Cookie headers
+    ft_log("\n[SET-COOKIES] (" << rsp.set_cookies.size() << ")");
+    for(size_t i = 0; i < rsp.set_cookies.size(); i++)
+    {
+        ft_log("  Set-Cookie : [" << rsp.set_cookies[i] << "]");
     }
 
     // Body
