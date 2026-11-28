@@ -1,17 +1,14 @@
 #pragma once
 
 #include "../main.hpp"
+#include "../core/server.hpp"
 
 #define SS_TIMEOUT (30.0 * 60 * 1000)
 
-struct	Session{
-	std::string	id;
-	size_t		visits;
-    double last_activity;
+class	sessionManager
+{
+	friend class Execution;
 
-};
-
-class	sessionManager{
 	private:
 		std::map<std::string, Session>	ss_total;
 

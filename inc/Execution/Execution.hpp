@@ -2,7 +2,7 @@
 
 #include "../main.hpp"
 #include "../core/server.hpp"
-
+#include "../http/session.hpp"
 class Execution
 {
     friend int connection_handler(Config &cfg);
@@ -79,6 +79,7 @@ class Execution
         std::string ft_fix_slashs(std::string tmp);
         std::string ft_url_encode(std::string tmp);
         std::string ft_html_escape(std::string tmp);
+        double get_time();
 
             //  Cgi :
         bool ft_is_cgi();
@@ -90,6 +91,10 @@ class Execution
         int ft_cgi_build_pipes();
         void ft_cgi_child();
         int ft_cgi_parent(Client& client);
+
+            // session
+        void  ft_handle_session(Client& client, sessionManager& client_ss);
+        Session*  ft_check_existe(sessionManager& client_ss);
 
     public:
         Execution(Client& client);

@@ -420,7 +420,10 @@ int connection_handler(Config &cfg){
   std::vector<pid_t> retired_pids;
   
   std::vector<ServerConfig> servers = cfg.getServers();
-  sessionManager clients_session;
+
+  sessionManager clients_session;//session map;
+  double session_cleanup_t = get_time(); // cleanup timeout
+
 
   for(size_t i = 0; i < servers.size(); i++){
     add_listener(pollfds, serverfds, servers[i]);
@@ -432,7 +435,14 @@ int connection_handler(Config &cfg){
   // ft_log("Prototype listening on http://localhost:"<< client.port);
 
   while(true){
-    // std::cout << "hi\n";
+
+    double t = get_time(); 
+    if(t - session_cleanup_t >= 60000)
+    {   // clean up invalid session evry 60s;
+        clients_session.cleanSession();
+        session_cleanup_t = t;
+    }
+        
     if(pollfds.empty()){
       std::cerr << "All sockets (server and client) were closed\n";
       break;
