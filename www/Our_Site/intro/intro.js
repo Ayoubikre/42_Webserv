@@ -6,7 +6,7 @@ const display = document.getElementById("display");
 const tester = document.getElementById("tester");
 const brandScreens = document.querySelectorAll(".monitor-brand");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const TAB_SCREENS = { "#project": "monitor", "#requests": "crt", "#session": "crt" };
+const TAB_SCREENS = { "#project": "monitor", "#requests": "crt", "#uploads": "crt", "#session": "crt" };
 const CRT_TRAVEL_MS = 1200;
 const ZOOM_MS = 550;
 

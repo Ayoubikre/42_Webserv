@@ -206,43 +206,43 @@
     .download { display: inline-block; margin-top: .65rem; color: var(--accent); font-size: .9rem; }
 
     .session-view {
-      width: min(100%, 40rem);
+      width: min(100%, 42rem);
       margin-inline: auto;
+      padding-top: clamp(.35rem, 2.25vh, 1.25rem);
       text-align: center;
     }
 
     .session-summary {
-      max-width: 45ch;
-      margin: .65rem auto clamp(.9rem, 3vw, 1.5rem);
+      max-width: 60ch;
+      margin: .75rem auto clamp(1.4rem, 5vh, 2.75rem);
       color: var(--muted);
       font: 400 1rem/1.5 system-ui, sans-serif;
     }
 
     .session-metrics {
       display: grid;
-      grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+      gap: clamp(1.25rem, 6vh, 3.25rem);
       margin: 0;
-      padding: 0;
     }
-
-    .session-metrics > div {
-      display: grid;
-      align-content: center;
-      padding: clamp(.65rem, 2.5vw, 1.3rem);
-    }
-    .session-metrics > div + div { border-inline-start: 1px solid var(--border); }
-    .session-metrics dt { color: var(--muted); font-size: .85rem; }
-    .session-metrics dd { margin: .5rem 0 0; }
-    #session-id { font-size: clamp(.82rem, 2vw, 1.05rem); line-height: 1.4; overflow-wrap: anywhere; }
-    #visit-count { color: var(--accent); font-size: clamp(2rem, 6.5vw, 3.75rem); line-height: 1.05; letter-spacing: -.04em; }
+    .session-metrics dt { color: var(--muted); font-size: .94rem; }
+    .session-metrics dd { margin: .6rem 0 0; overflow-wrap: anywhere; }
+    #session-id { color: var(--emphasis); font-size: clamp(.91rem, 2.5vw, 1.45rem); line-height: 1.4; }
+    #visit-count { color: var(--accent); font-size: clamp(3rem, 9vw, 5rem); line-height: 1; letter-spacing: -.045em; }
 
     .session-controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: .65rem;
-      margin-top: .9rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: min(100%, 36rem);
+      gap: clamp(.7rem, 6vw, 3.25rem);
+      margin: clamp(1.5rem, 7vh, 3.75rem) auto 0;
     }
+    .session-controls button {
+      padding-inline: clamp(.4rem, 2vw, .9rem);
+      background: var(--background);
+      font-size: clamp(.78rem, 2.8vw, .93rem);
+    }
+    .session-controls button:hover { background: var(--surface); }
+    #refresh-session { border-color: var(--accent); color: var(--accent); }
 
     @media (max-width: 42rem) {
       .request-line { grid-template-columns: 6.25rem minmax(0, 1fr); }
@@ -260,15 +260,20 @@
     }
   </style>
   <link rel="stylesheet" href="project.css">
+  <link rel="stylesheet" href="uploads.css">
+  <script defer src="navigation.js"></script>
   <script defer src="project-flow.js"></script>
+  <script defer src="uploads.js"></script>
 </head>
 <body>
   <main class="shell console">
     <header class="console-nav">
       <div class="view-tabs" role="tablist" aria-label="Webserv">
-        <a id="project-tab" href="#project" role="tab" aria-controls="project" aria-selected="true">Project</a>
-        <a id="requests-tab" href="#requests" role="tab" aria-controls="requests" aria-selected="false" tabindex="-1">Request tester</a>
-        <a id="session-tab" href="#session" role="tab" aria-controls="session" aria-selected="false" tabindex="-1">Sessions</a>
+        <a id="project-tab" href="#project" role="tab" aria-controls="project" aria-selected="true"><span class="tab-icon tab-icon-terminal" aria-hidden="true"></span>Project</a>
+        <a id="requests-tab" href="#requests" role="tab" aria-controls="requests" aria-selected="false" tabindex="-1"><span class="tab-icon tab-icon-request" aria-hidden="true"></span>Request tester</a>
+        <a id="uploads-tab" href="#uploads" role="tab" aria-controls="uploads" aria-selected="false" tabindex="-1"><span class="tab-icon tab-icon-folder" aria-hidden="true"></span>Files</a>
+        <a id="session-tab" href="#session" role="tab" aria-controls="session" aria-selected="false" tabindex="-1"><span class="tab-icon tab-icon-session" aria-hidden="true"></span>Sessions</a>
+        <span class="tab-underline" aria-hidden="true" hidden></span>
       </div>
       <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Cream theme" aria-pressed="false"></button>
     </header>
@@ -418,19 +423,56 @@
           </details>
           <a id="download" class="download" href="#" download hidden>Download body</a>
         </section>
+        <div id="request-files"></div>
       </div>
+    </section>
+
+    <section id="uploads" class="console-view uploads-page" role="tabpanel" aria-labelledby="uploads-tab" tabindex="0" hidden>
+      <!-- GET directory exposing upload_store and the POST route that writes to it. -->
+      <section id="upload-explorer" aria-labelledby="upload-heading" data-directory="/uploads/" data-upload-route="/uploads/">
+        <header class="upload-heading">
+          <h2 id="upload-heading">Uploaded Files</h2>
+          <div class="upload-heading-actions">
+            <button id="upload-view-toggle" type="button" aria-controls="upload-entries" aria-pressed="false" disabled>Gallery</button>
+            <button id="upload-refresh" type="button">Refresh</button>
+          </div>
+        </header>
+        <div class="upload-location">
+          <button id="upload-parent" type="button" disabled>Up</button>
+          <nav id="upload-breadcrumbs" aria-label="Upload directories"></nav>
+          <code id="upload-path"></code>
+        </div>
+        <div id="upload-status" class="panel upload-status" role="status" hidden>
+          <strong id="upload-status-title"></strong>
+          <p id="upload-status-detail"></p>
+        </div>
+        <div id="upload-results" hidden>
+          <p id="upload-count" class="upload-count" aria-live="polite"></p>
+          <ul id="upload-entries" class="upload-entries"></ul>
+          <p id="upload-empty" class="panel" hidden>This directory is empty.</p>
+        </div>
+
+        <dialog id="upload-preview" aria-labelledby="upload-preview-title">
+          <header>
+            <h2 id="upload-preview-title"></h2>
+            <form method="dialog"><button type="submit">Close</button></form>
+          </header>
+          <div id="upload-preview-content"></div>
+          <footer id="upload-preview-actions"></footer>
+        </dialog>
+      </section>
     </section>
 
     <section id="session" class="console-view session-view" role="tabpanel" aria-labelledby="session-tab" tabindex="0" hidden>
       <h1 class="view-heading">Sessions</h1>
       <div class="view-content">
-        <p class="session-summary">Webserv uses the <code>Session</code> cookie to recognize your browser and count visits.</p>
-        <dl class="panel session-metrics" aria-live="polite" aria-atomic="true">
+        <p class="session-summary">Webserv uses the <code>Session</code> cookie to count visits from this browser.</p>
+        <dl class="session-metrics" aria-live="polite" aria-atomic="true">
           <div><dt>Session ID</dt><dd id="session-id">—</dd></div>
           <div><dt>Visits</dt><dd id="visit-count">—</dd></div>
         </dl>
         <div class="session-controls">
-          <button id="refresh-session" class="primary" type="button">Count a visit</button>
+          <button id="refresh-session" type="button">Count a visit</button>
           <button id="reset-session" type="button">Reset session</button>
         </div>
         <p id="session-status" class="status" role="status"></p>
@@ -592,6 +634,13 @@
 
     method.addEventListener("change", syncBodyFields);
     bodyKind.addEventListener("change", syncBodyFields);
+    document.addEventListener("webserv:prepare-request", ({ detail }) => {
+      method.value = detail.method;
+      requestPath.value = detail.path;
+      syncBodyFields();
+      goToTab(byId("requests-tab"));
+      requestPath.focus({ preventScroll: true });
+    });
     bodyFile.addEventListener("change", () => {
       const file = bodyFile.files[0];
       if (!file) return;
@@ -735,7 +784,11 @@
       try {
         const { request } = buildRequest();
         const start = performance.now();
-        await showResponse(await fetch(request), start);
+        const response = await fetch(request);
+        await showResponse(response, start);
+        document.dispatchEvent(new CustomEvent("webserv:request-complete", {
+          detail: { method: request.method, url: response.url, status: response.status }
+        }));
       } catch (error) {
         requestStatus.dataset.tone = "error";
         requestStatus.textContent = error.name === "TimeoutError" ? "Webserv did not respond in time." : error.message;
