@@ -283,9 +283,9 @@
         <div class="intro-copy">
           <p class="intro-spec">C++98 <span>/</span> HTTP/1.1</p>
           <h1>Webserv</h1>
-          <p class="intro-lead">A web server receives HTTP requests and sends back pages, files, or data. Webserv is our HTTP/1.1 server built from scratch in C++98.</p>
-          <p>A single <code>poll()</code> loop lets Webserv handle several connections at once. As a request comes in, the server reads its headers and body, then uses the configured rules for that URL to decide how to respond.</p>
-          <p><code>GET</code> can serve a page like this one, <code>POST</code> can upload a file, and <code>DELETE</code> can remove one. Webserv also runs CGI scripts to generate responses and uses session cookies to recognize returning visitors.</p>
+          <p class="intro-lead">A web server receives HTTP requests and delivers pages, files, or dynamic content. Webserv is our HTTP/1.1 server, built from scratch in C++98 as part of the 42 curriculum.</p>
+          <p>Built around a single <code>poll()</code> event loop, Webserv handles multiple connections concurrently, using configurable routes to process requests and generate responses.</p>
+          <p>Beyond static websites, Webserv supports file uploads and deletions, directory listings, custom error pages, redirects, CGI execution, and cookie-based sessions. The project explores the core mechanisms of modern web servers, emphasizing reliability and resource management.</p>
         </div>
         <figure class="rack-figure">
           <img src="assets/server-rack.png" width="704" height="620" alt="The server rack from our 3D room">
@@ -519,12 +519,15 @@
     }
 
     function goToTab(tab) {
+      if (onRoomDisplay) {
+        document.dispatchEvent(new CustomEvent("webserv:tab-request", { detail: tab.hash }));
+        return;
+      }
       if (location.hash !== tab.hash) history.pushState(null, "", tab.hash);
       showTab(tab);
     }
 
-    function restoreTab(event) {
-      const tab = tabs.find(item => item.hash === location.hash) || tabs[0];
+    function restoreTab(event, tab = tabs.find(item => item.hash === location.hash) || tabs[0]) {
       const focus = document.activeElement;
       // Browsers can focus the fragment's panel between popstate and hashchange.
       const focusOnTabOrPanel = tabs.includes(focus) || focus === byId(tab.getAttribute("aria-controls"));
@@ -552,8 +555,17 @@
         tabs[next].focus();
       });
     }
-    window.addEventListener("popstate", restoreTab);
-    window.addEventListener("hashchange", restoreTab);
+    if (onRoomDisplay) {
+      document.addEventListener("webserv:select-tab", event => {
+        const tab = tabs.find(item => item.hash === event.detail);
+        if (!tab) return;
+        if (location.hash !== tab.hash) history.replaceState(null, "", tab.hash);
+        restoreTab(event, tab);
+      });
+    } else {
+      window.addEventListener("popstate", restoreTab);
+      window.addEventListener("hashchange", restoreTab);
+    }
     const refresh = byId("refresh-session");
     const reset = byId("reset-session");
     const sessionStatus = byId("session-status");
