@@ -120,7 +120,9 @@
       align-items: end;
       gap: .65rem;
     }
-    .request-line input { min-height: 2.65rem; }
+    .request-line input, .request-line select { min-height: 2.65rem; }
+    .request-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    #curl-status { margin: 0; font-size: .84rem; }
     .request-options { padding-top: .65rem; border-top: 1px solid var(--border); }
     .request-options summary { color: var(--emphasis); cursor: pointer; font-size: .91rem; font-weight: 650; }
     .request-options details[open] summary { margin-bottom: .5rem; }
@@ -242,9 +244,13 @@
       margin-top: .9rem;
     }
 
-    @media (max-width: 35rem) {
+    @media (max-width: 42rem) {
       .request-line { grid-template-columns: 6.25rem minmax(0, 1fr); }
-      .request-line button { grid-column: 1 / -1; }
+      .request-actions { grid-column: 1 / -1; }
+      .request-actions button { flex: 1; }
+    }
+
+    @media (max-width: 35rem) {
       .response-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
@@ -338,13 +344,11 @@
           <div class="request-line">
             <div>
               <label for="method">Method</label>
-              <input id="method" list="methods" value="GET" autocomplete="off" spellcheck="false" required>
-              <datalist id="methods">
-                <option value="GET"></option>
-                <option value="POST"></option>
-                <option value="DELETE"></option>
-                <option value="HEAD"></option>
-              </datalist>
+              <select id="method">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="DELETE">DELETE</option>
+              </select>
             </div>
             <div>
               <label for="path">Path and query</label>
@@ -358,7 +362,15 @@
                 <option value="/missing-page"></option>
               </datalist>
             </div>
-            <button id="send" class="primary" type="submit">Send request</button>
+            <div class="request-actions">
+              <button id="send" class="primary" type="submit">Send request</button>
+              <button id="copy-curl" type="button">Copy as curl</button>
+            </div>
+          </div>
+          <p id="curl-status" class="status" role="status"></p>
+          <div id="curl-fallback" hidden>
+            <label for="curl-command">curl command</label>
+            <textarea id="curl-command" rows="3" readonly spellcheck="false"></textarea>
           </div>
           <div class="request-options">
             <details>
@@ -370,8 +382,7 @@
               <div>
                 <label for="body-kind">Body type</label>
                 <select id="body-kind">
-                  <option value="none">None</option>
-                  <option value="text">Text</option>
+                  <option value="text" selected>Text</option>
                   <option value="file">File</option>
                 </select>
               </div>
@@ -382,7 +393,7 @@
               <div id="file-options" hidden>
                 <label for="body-file">Body file</label>
                 <input id="body-file" type="file" aria-describedby="file-hint">
-                <small id="file-hint" class="hint">To upload, use POST with a file path such as <code>/uploads/example.txt</code>.</small>
+                <small id="file-hint" class="hint">Choosing a file fills in its name in the request path.</small>
               </div>
             </div>
           </div>
@@ -550,8 +561,13 @@
     reset.addEventListener("click", () => queueSession(true));
 
     const method = byId("method");
+    const requestPath = byId("path");
     const bodyKind = byId("body-kind");
     const bodyText = byId("body-text");
+    const bodyFile = byId("body-file");
+    const curlStatus = byId("curl-status");
+    const curlFallback = byId("curl-fallback");
+    const curlCommand = byId("curl-command");
     const requestStatus = byId("request-status");
     const responseDetails = byId("response-details");
     const responseHeaders = byId("response-headers");
@@ -562,7 +578,7 @@
     let downloadUrl;
 
     function bodyAllowed() {
-      return !["GET", "HEAD"].includes(method.value.trim().toUpperCase());
+      return method.value === "POST";
     }
 
     function syncBodyFields() {
@@ -574,11 +590,20 @@
       byId("file-options").hidden = !allowed || bodyKind.value !== "file";
     }
 
-    method.addEventListener("input", syncBodyFields);
+    method.addEventListener("change", syncBodyFields);
     bodyKind.addEventListener("change", syncBodyFields);
+    bodyFile.addEventListener("change", () => {
+      const file = bodyFile.files[0];
+      if (!file) return;
+
+      const [pathname, ...query] = requestPath.value.trim().split("?");
+      let directory = pathname.slice(0, pathname.lastIndexOf("/") + 1);
+      if (!directory || pathname === "/" || pathname === "/uploads") directory = "/uploads/";
+      requestPath.value = [directory + encodeURIComponent(file.name), ...query].join("?");
+    });
 
     function buildRequest() {
-      const path = byId("path").value.trim();
+      const path = requestPath.value.trim();
       const target = new URL(path, location.origin);
       if (!path.startsWith("/") || path.startsWith("//") || target.origin !== location.origin || path.includes("#")) {
         throw new Error("Enter a path and optional query on this Webserv listener.");
@@ -595,12 +620,12 @@
       let body;
       if (bodyAllowed() && bodyKind.value === "text") body = bodyText.value;
       if (bodyAllowed() && bodyKind.value === "file") {
-        body = byId("body-file").files[0];
+        body = bodyFile.files[0];
         if (!body) throw new Error("Choose the file to send.");
       }
 
       const request = new Request(target, {
-        method: method.value.trim(),
+        method: method.value,
         headers,
         body,
         mode: "same-origin",
@@ -611,8 +636,53 @@
       for (const name of headers.keys()) {
         if (!request.headers.has(name)) throw new Error("The browser manages the " + name + " header.");
       }
-      return request;
+      return { request, body };
     }
+
+    function shellQuote(value) {
+      return "'" + value.replaceAll("'", "'\\''") + "'";
+    }
+
+    function formatCurl(request, body) {
+      const args = ["curl", "--include", "--globoff", "--request", request.method, shellQuote(request.url)];
+      for (const [name, value] of request.headers) {
+        args.push("--header", shellQuote(value ? name + ": " + value : name + ";"));
+      }
+      if (body !== undefined && !request.headers.has("content-type")) {
+        args.push("--header", shellQuote("Content-Type:"));
+      }
+      if (body instanceof File) args.push("--data-binary", shellQuote("@./" + body.name));
+      if (typeof body === "string") args.push("--data-raw", shellQuote(body));
+      return args.join(" ");
+    }
+
+    byId("copy-curl").addEventListener("click", async () => {
+      curlFallback.hidden = true;
+      curlCommand.value = "";
+      curlStatus.dataset.tone = "";
+
+      let prepared;
+      try {
+        prepared = buildRequest();
+      } catch (error) {
+        curlStatus.dataset.tone = "error";
+        curlStatus.textContent = error.message;
+        return;
+      }
+
+      const command = formatCurl(prepared.request, prepared.body);
+      const fileNote = prepared.body instanceof File ? " Run it from the file’s folder." : "";
+      try {
+        await navigator.clipboard.writeText(command);
+        curlStatus.textContent = "Copied to clipboard." + fileNote;
+      } catch {
+        curlFallback.hidden = false;
+        curlCommand.value = command;
+        curlCommand.focus();
+        curlCommand.select();
+        curlStatus.textContent = "Copy the selected command." + fileNote;
+      }
+    });
 
     async function showResponse(response, start) {
       const blob = await response.blob();
@@ -663,7 +733,7 @@
       downloadUrl = undefined;
 
       try {
-        const request = buildRequest();
+        const { request } = buildRequest();
         const start = performance.now();
         await showResponse(await fetch(request), start);
       } catch (error) {
